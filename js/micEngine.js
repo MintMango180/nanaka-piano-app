@@ -23,7 +23,7 @@ import {
   computeLowBandRms,
   evaluateTargetMidi,
   detectMonitorPitch,
-} from './dsp.js?v=7';
+} from './dsp.js?v=8';
 
 const SPEC_HIST_LEN = 4; // ~65ms history at 60fps for short-window spectral flux
 

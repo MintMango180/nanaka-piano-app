@@ -6,11 +6,11 @@
  * Gentle Audio Preview, Scrubber, Tap Test, and End-of-Song Completion Card.
  */
 
-import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js?v=7';
-import { ScoreLibrary } from './library.js?v=7';
-import { PianoSynth } from './synth.js?v=7';
-import { MicEngine } from './micEngine.js?v=7';
-import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=7';
+import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js?v=8';
+import { ScoreLibrary } from './library.js?v=8';
+import { PianoSynth } from './synth.js?v=8';
+import { MicEngine } from './micEngine.js?v=8';
+import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=8';
 
 function getDefaultOffsetMs() {
   return /Android/i.test(navigator.userAgent || '') ? 120 : 40;
@@ -1926,7 +1926,7 @@ async function boot() {
         window.location.reload();
       }
     });
-    navigator.serviceWorker.register('./sw.js?v=7')
+    navigator.serviceWorker.register('./sw.js?v=8')
       .then(reg => reg.update().catch(() => {}))
       .catch(() => {});
   }
