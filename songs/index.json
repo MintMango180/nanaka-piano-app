@@ -17,6 +17,46 @@
       "file": "hanon-finger-warmup.json"
     },
     {
+      "id": "twinkle-prep1-steady-bass",
+      "title": "Prep for Lv.1 — Steady Bass",
+      "artist": "Nanaka Studio",
+      "group": "Twinkle Prep",
+      "difficulty": "beginner",
+      "file": "twinkle-prep1-steady-bass.json"
+    },
+    {
+      "id": "twinkle-prep2-intervals-touch",
+      "title": "Prep for Lv.2 — Intervals & Touch",
+      "artist": "Nanaka Studio",
+      "group": "Twinkle Prep",
+      "difficulty": "beginner",
+      "file": "twinkle-prep2-intervals-touch.json"
+    },
+    {
+      "id": "twinkle-prep3-broken-chords",
+      "title": "Prep for Lv.3 — Broken Chords & Ties",
+      "artist": "Nanaka Studio",
+      "group": "Twinkle Prep",
+      "difficulty": "beginner",
+      "file": "twinkle-prep3-broken-chords.json"
+    },
+    {
+      "id": "twinkle-prep4-triads-eighths",
+      "title": "Prep for Lv.4 — Triads & Eighths",
+      "artist": "Nanaka Studio",
+      "group": "Twinkle Prep",
+      "difficulty": "beginner",
+      "file": "twinkle-prep4-triads-eighths.json"
+    },
+    {
+      "id": "twinkle-prep5-alberti-harmony",
+      "title": "Prep for Lv.5 — Alberti & Harmony",
+      "artist": "Nanaka Studio",
+      "group": "Twinkle Prep",
+      "difficulty": "beginner",
+      "file": "twinkle-prep5-alberti-harmony.json"
+    },
+    {
       "id": "twinkle-lv1-steady-bass",
       "title": "Twinkle Lv.1 — Steady Bass",
       "artist": "Traditional (Arr. Nanaka Studio)",
