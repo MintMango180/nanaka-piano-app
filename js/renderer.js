@@ -11,7 +11,7 @@
  *   accidentals, ledger lines, chord second offsets, ties, tuplets, 8va/8vb, pedal
  */
 
-import { KEY_SIG_STEPS } from './theory.js?v=8';
+import { KEY_SIG_STEPS } from './theory.js?v=11';
 
 export const DEFAULT_FINGER_COLORS = {
   1: { hex: '#003F88', label: 'Deep Navy' },
@@ -176,24 +176,24 @@ export class ScoreRenderer {
 
     // === Proportionally-centered grand staff layout (works cleanly in landscape & portrait) ===
     const SIZE_PRESETS = {
-      compact: { maxSpacing: 17.5, minSpacing: 11.5, hDiv: 25, wDiv: 56, lookaheadWide: 6.0, lookaheadNarrow: 4.0 },
-      medium:  { maxSpacing: 21.5, minSpacing: 13.0, hDiv: 21, wDiv: 48, lookaheadWide: 5.0, lookaheadNarrow: 3.6 },
-      large:   { maxSpacing: 26.0, minSpacing: 14.5, hDiv: 18, wDiv: 42, lookaheadWide: 4.2, lookaheadNarrow: 3.0 },
+      small:   { maxSpacing: 13.8, minSpacing: 9.5,  hDiv: 29, wDiv: 66, lookaheadWide: 7.2, lookaheadNarrow: 4.8 },
+      compact: { maxSpacing: 17.5, minSpacing: 11.5, hDiv: 24, wDiv: 56, lookaheadWide: 6.0, lookaheadNarrow: 4.0 },
+      medium:  { maxSpacing: 21.5, minSpacing: 13.0, hDiv: 20, wDiv: 48, lookaheadWide: 5.0, lookaheadNarrow: 3.6 },
+      large:   { maxSpacing: 26.0, minSpacing: 14.5, hDiv: 17, wDiv: 42, lookaheadWide: 4.2, lookaheadNarrow: 3.0 },
     };
     const preset = SIZE_PRESETS[this.scoreSize] || SIZE_PRESETS.compact;
 
-    const topPad = 14;
-    const bottomPad = 16;
+    const topPad = 10;
+    const bottomPad = 12;
     const usableH = H - topPad - bottomPad;
     const spacing = Math.max(
       preset.minSpacing,
       Math.min(preset.maxSpacing, usableH / preset.hDiv, W / preset.wDiv)
     );
 
-    // Always tie treble/bass separation to staff spacing & center vertically on screen
-    // (10.4 staff spaces center-to-center = 6.4 clear spaces between E4 and A3 for C4, stems, dynamics)
+    // Balanced printed-sheet-music grand staff gap (9.0 spaces center-to-center = 5.0 clear spaces)
     const centerY = topPad + usableH * 0.5;
-    const staffHalfGap = spacing * 5.2;
+    const staffHalfGap = spacing * 4.5;
     const trebleMidY = centerY - staffHalfGap;
     const bassMidY = centerY + staffHalfGap;
     const trebleTop = trebleMidY - 2 * spacing;
