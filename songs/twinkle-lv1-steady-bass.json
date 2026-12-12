@@ -1,0 +1,167 @@
+{
+  "format": "nanaka-score",
+  "version": 1,
+  "meta": {
+    "title": "Twinkle Lv.1 — Steady Bass",
+    "artist": "Traditional (Arr. Nanaka Studio)",
+    "group": "Twinkle Progressive",
+    "difficulty": "beginner",
+    "key": "C",
+    "timeSig": "4/4",
+    "bpm": 72,
+    "tip": "Keep both hands anchored in C position and let each left-hand root note ring steadily through its sustain bar."
+  },
+  "measures": [
+    {
+      "number": 1,
+      "section": "A",
+      "rh": [
+        { "beat": 0, "pitch": "C4", "dur": 1, "finger": 1, "dynamic": "mf" },
+        { "beat": 1, "pitch": "C4", "dur": 1, "finger": 1 },
+        { "beat": 2, "pitch": "G4", "dur": 1, "finger": 4 },
+        { "beat": 3, "pitch": "G4", "dur": 1, "finger": 4 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C3", "dur": 4, "finger": 5 }
+      ]
+    },
+    {
+      "number": 2,
+      "rh": [
+        { "beat": 0, "pitch": "A4", "dur": 1, "finger": 5 },
+        { "beat": 1, "pitch": "A4", "dur": 1, "finger": 5 },
+        { "beat": 2, "pitch": "G4", "dur": 2, "finger": 4 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "F3", "dur": 2, "finger": 2 },
+        { "beat": 2, "pitch": "C3", "dur": 2, "finger": 5 }
+      ]
+    },
+    {
+      "number": 3,
+      "rh": [
+        { "beat": 0, "pitch": "F4", "dur": 1, "finger": 4 },
+        { "beat": 1, "pitch": "F4", "dur": 1, "finger": 4 },
+        { "beat": 2, "pitch": "E4", "dur": 1, "finger": 3 },
+        { "beat": 3, "pitch": "E4", "dur": 1, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "F3", "dur": 2, "finger": 2 },
+        { "beat": 2, "pitch": "C3", "dur": 2, "finger": 5 }
+      ]
+    },
+    {
+      "number": 4,
+      "rh": [
+        { "beat": 0, "pitch": "D4", "dur": 1, "finger": 2 },
+        { "beat": 1, "pitch": "D4", "dur": 1, "finger": 2 },
+        { "beat": 2, "pitch": "C4", "dur": 2, "finger": 1 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "G3", "dur": 2, "finger": 1 },
+        { "beat": 2, "pitch": "C3", "dur": 2, "finger": 5 }
+      ]
+    },
+    {
+      "number": 5,
+      "section": "B",
+      "rh": [
+        { "beat": 0, "pitch": "G4", "dur": 1, "finger": 5, "dynamic": "mp" },
+        { "beat": 1, "pitch": "G4", "dur": 1, "finger": 5 },
+        { "beat": 2, "pitch": "F4", "dur": 1, "finger": 4 },
+        { "beat": 3, "pitch": "F4", "dur": 1, "finger": 4 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C3", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "F3", "dur": 2, "finger": 2 }
+      ]
+    },
+    {
+      "number": 6,
+      "rh": [
+        { "beat": 0, "pitch": "E4", "dur": 1, "finger": 3 },
+        { "beat": 1, "pitch": "E4", "dur": 1, "finger": 3 },
+        { "beat": 2, "pitch": "D4", "dur": 2, "finger": 2 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C3", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "G3", "dur": 2, "finger": 1 }
+      ]
+    },
+    {
+      "number": 7,
+      "rh": [
+        { "beat": 0, "pitch": "G4", "dur": 1, "finger": 5 },
+        { "beat": 1, "pitch": "G4", "dur": 1, "finger": 5 },
+        { "beat": 2, "pitch": "F4", "dur": 1, "finger": 4 },
+        { "beat": 3, "pitch": "F4", "dur": 1, "finger": 4 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C3", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "F3", "dur": 2, "finger": 2 }
+      ]
+    },
+    {
+      "number": 8,
+      "rh": [
+        { "beat": 0, "pitch": "E4", "dur": 1, "finger": 3 },
+        { "beat": 1, "pitch": "E4", "dur": 1, "finger": 3 },
+        { "beat": 2, "pitch": "D4", "dur": 2, "finger": 2 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C3", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "G3", "dur": 2, "finger": 1 }
+      ]
+    },
+    {
+      "number": 9,
+      "section": "A'",
+      "rh": [
+        { "beat": 0, "pitch": "C4", "dur": 1, "finger": 1, "dynamic": "mf" },
+        { "beat": 1, "pitch": "C4", "dur": 1, "finger": 1 },
+        { "beat": 2, "pitch": "G4", "dur": 1, "finger": 4 },
+        { "beat": 3, "pitch": "G4", "dur": 1, "finger": 4 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C3", "dur": 4, "finger": 5 }
+      ]
+    },
+    {
+      "number": 10,
+      "rh": [
+        { "beat": 0, "pitch": "A4", "dur": 1, "finger": 5 },
+        { "beat": 1, "pitch": "A4", "dur": 1, "finger": 5 },
+        { "beat": 2, "pitch": "G4", "dur": 2, "finger": 4 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "F3", "dur": 2, "finger": 2 },
+        { "beat": 2, "pitch": "C3", "dur": 2, "finger": 5 }
+      ]
+    },
+    {
+      "number": 11,
+      "rh": [
+        { "beat": 0, "pitch": "F4", "dur": 1, "finger": 4 },
+        { "beat": 1, "pitch": "F4", "dur": 1, "finger": 4 },
+        { "beat": 2, "pitch": "E4", "dur": 1, "finger": 3 },
+        { "beat": 3, "pitch": "E4", "dur": 1, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "F3", "dur": 2, "finger": 2 },
+        { "beat": 2, "pitch": "C3", "dur": 2, "finger": 5 }
+      ]
+    },
+    {
+      "number": 12,
+      "rh": [
+        { "beat": 0, "pitch": "D4", "dur": 1, "finger": 2 },
+        { "beat": 1, "pitch": "D4", "dur": 1, "finger": 2 },
+        { "beat": 2, "pitch": "C4", "dur": 2, "finger": 1, "dynamic": "mp" }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "G3", "dur": 2, "finger": 1 },
+        { "beat": 2, "pitch": "C3", "dur": 2, "finger": 5 }
+      ]
+    }
+  ]
+}

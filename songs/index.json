@@ -17,6 +17,46 @@
       "file": "hanon-finger-warmup.json"
     },
     {
+      "id": "twinkle-lv1-steady-bass",
+      "title": "Twinkle Lv.1 — Steady Bass",
+      "artist": "Traditional (Arr. Nanaka Studio)",
+      "group": "Twinkle Progressive",
+      "difficulty": "beginner",
+      "file": "twinkle-lv1-steady-bass.json"
+    },
+    {
+      "id": "twinkle-lv2-intervals-touch",
+      "title": "Twinkle Lv.2 — Intervals & Touch",
+      "artist": "Traditional (Arr. Nanaka Studio)",
+      "group": "Twinkle Progressive",
+      "difficulty": "beginner",
+      "file": "twinkle-lv2-intervals-touch.json"
+    },
+    {
+      "id": "twinkle-lv3-broken-chords",
+      "title": "Twinkle Lv.3 — Broken Chords & Ties",
+      "artist": "Traditional (Arr. Nanaka Studio)",
+      "group": "Twinkle Progressive",
+      "difficulty": "beginner",
+      "file": "twinkle-lv3-broken-chords.json"
+    },
+    {
+      "id": "twinkle-lv4-triads-eighths",
+      "title": "Twinkle Lv.4 — Triads & Eighth Notes",
+      "artist": "Traditional (Arr. Nanaka Studio)",
+      "group": "Twinkle Progressive",
+      "difficulty": "beginner",
+      "file": "twinkle-lv4-triads-eighths.json"
+    },
+    {
+      "id": "twinkle-lv5-alberti-harmony",
+      "title": "Twinkle Lv.5 — Alberti Bass & Harmony",
+      "artist": "Traditional (Arr. Nanaka Studio)",
+      "group": "Twinkle Progressive",
+      "difficulty": "beginner",
+      "file": "twinkle-lv5-alberti-harmony.json"
+    },
+    {
       "id": "minuet-in-g",
       "title": "Minuet in G (Excerpt)",
       "artist": "Christian Petzold",
