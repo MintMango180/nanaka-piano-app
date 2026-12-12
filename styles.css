@@ -75,10 +75,10 @@ button, input, select, textarea {
 
 .topbar {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr auto;
   align-items: center;
   gap: 12px;
-  padding: 10px 18px 6px;
+  padding: 10px 18px 4px;
   flex-shrink: 0;
   z-index: 10;
 }
@@ -144,22 +144,28 @@ button, input, select, textarea {
   margin-top: 2px;
 }
 
-/* Fixed-Position Top-Center Judgment HUD */
-.topbar-center {
+/* Lowered, Prominent Fixed-Position Stage Judgment HUD */
+.stage-hud {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 132px;
+  padding: 26px 16px 2px;
   text-align: center;
+  flex-shrink: 0;
   pointer-events: none;
+  z-index: 5;
 }
 
 .hud-judge {
-  font-size: 17px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  line-height: 1.15;
+  line-height: 1.1;
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--ink-faint);
   transition: color 120ms ease;
   will-change: transform;
@@ -168,11 +174,11 @@ button, input, select, textarea {
 .hud-judge[data-state="perfect"] { color: var(--perfect); }
 .hud-judge[data-state="good"]    { color: var(--good); }
 .hud-judge[data-state="miss"]    { color: var(--miss); }
-.hud-judge[data-state="idle"]    { color: var(--ink-faint); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; }
+.hud-judge[data-state="idle"]    { color: var(--ink-faint); font-size: 14px; font-weight: 700; letter-spacing: 0.14em; }
 
 @keyframes hudClickPop {
   0%   { transform: scale(1); }
-  35%  { transform: scale(1.18); }
+  35%  { transform: scale(1.16); }
   100% { transform: scale(1); }
 }
 
@@ -181,11 +187,12 @@ button, input, select, textarea {
 }
 
 .hud-combo {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   color: var(--ink-muted);
-  margin-top: 2px;
+  margin-top: 3px;
+  min-height: 16px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -226,11 +233,16 @@ button, input, select, textarea {
   transform: scale(0.96);
 }
 
+.transport-pill {
+  min-width: 114px;
+  width: 114px;
+  padding: 0 16px;
+}
+
 .primary-pill {
   background: var(--ink);
   border-color: var(--ink);
   color: #FAF9F6;
-  padding: 0 16px;
 }
 
 .primary-pill:hover {
@@ -238,14 +250,24 @@ button, input, select, textarea {
   border-color: #3A3E38;
 }
 
-.tempo-pill {
+.settings-gear-pill {
   position: relative;
-  gap: 6px;
+  min-width: 46px;
+  padding: 0 12px;
+  gap: 5px;
 }
 
 .gear-glyph {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink-muted);
+}
+
+.mic-header-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--perfect);
+  animation: micBreath 1.8s ease-in-out infinite;
 }
 
 .loop-dot {
@@ -1466,41 +1488,47 @@ button, input, select, textarea {
 }
 
 /* ==========================================================================
-   Per-Hand Fixed HUD (LH | RH), Completion Hand Breakdown & Sync Calibrator
+   Per-Hand Fixed Stage HUD (26px LH | RH), Practice Dock & Sync Calibrator
    ========================================================================== */
+
+.hud-judge[data-state="countin"] {
+  color: var(--ink);
+  font-family: Georgia, serif;
+  font-size: 28px;
+}
 
 .hud-hands {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 22px;
+  gap: 20px;
+  min-height: 30px;
 }
 
 .hud-hand-slot {
   display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
+  align-items: center;
+  gap: 8px;
 }
 
 .hud-hand-tag {
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--ink-muted);
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: rgba(38, 41, 37, 0.06);
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(38, 41, 37, 0.07);
 }
 
 .hud-hand-val {
   display: inline-block;
-  min-width: 74px;
+  min-width: 128px;
   text-align: left;
-  font-size: 14px;
+  font-size: 26px;
   font-weight: 800;
   letter-spacing: 0.06em;
-  line-height: 1.15;
+  line-height: 1.08;
   color: var(--ink-faint);
   transition: color 100ms ease;
   will-change: transform;
@@ -1517,9 +1545,210 @@ button, input, select, textarea {
 
 .hud-hand-sep {
   width: 1px;
-  height: 15px;
+  height: 24px;
   background: var(--border);
   flex-shrink: 0;
+}
+
+/* Raised High-Visibility Scrubber + Front-Page Practice Dock (Tempo & Loop) */
+.practice-dock {
+  background: rgba(250, 249, 246, 0.9);
+  border-top: 1px solid #E2E3DC;
+  padding: 10px 22px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.practice-dock .scrubber-bar {
+  padding: 0;
+  gap: 14px;
+}
+
+.practice-dock .scrub-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 76px;
+}
+
+.practice-dock .scrub-text:last-child {
+  font-weight: 600;
+  color: var(--ink-muted);
+  min-width: 82px;
+}
+
+.practice-dock .scrubber-track {
+  height: 26px;
+}
+
+.practice-dock .scrubber-track::before {
+  height: 7px;
+  background: #D4D7CE;
+}
+
+.practice-dock .scrubber-loop {
+  height: 11px;
+  background: rgba(0, 158, 212, 0.28);
+  border: 1px solid rgba(0, 158, 212, 0.52);
+}
+
+.practice-dock .scrubber-fill {
+  height: 7px;
+}
+
+.practice-dock .section-tick {
+  height: 13px;
+  width: 2px;
+  background: #7A8076;
+}
+
+.practice-dock .scrubber-thumb {
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--surface);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.26);
+}
+
+.front-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.front-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.front-tempo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.mini-step-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #CFD2C9;
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mini-step-btn:hover {
+  border-color: var(--ink);
+}
+
+.mini-step-btn:active {
+  transform: scale(0.94);
+}
+
+.front-tempo-slider {
+  flex: 1;
+  max-width: 220px;
+  min-width: 90px;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.tempo-readout-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: rgba(38, 41, 37, 0.05);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 100px;
+  text-align: center;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.tempo-readout-btn:hover {
+  border-color: var(--border);
+  background: var(--surface-strong);
+}
+
+.front-loop {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.front-loop-select {
+  height: 30px;
+  min-width: 82px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.loop-dash {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.front-loop .mini-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.front-loop-btn {
+  padding: 4px 12px;
+}
+
+.front-loop-btn.loop-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
+/* Compact Mic Toggle Pill inside Settings Popover */
+.mini-mic-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.mini-mic-btn:hover {
+  border-color: var(--ink);
+}
+
+/* Keep toasts cleanly above the raised practice dock */
+.toast {
+  bottom: 122px;
 }
 
 .complete-hand-breakdown {
@@ -1618,19 +1847,34 @@ button, input, select, textarea {
   transform: translate(-50%, -50%) scale(1.32);
 }
 
-@media (max-width: 680px) {
+@media (max-width: 720px) {
+  .transport-pill {
+    min-width: 78px;
+    width: 78px;
+    padding: 0 10px;
+  }
+  .stage-hud {
+    padding: 16px 12px 2px;
+  }
   .hud-hands {
-    gap: 6px;
+    gap: 12px;
   }
   .hud-hand-val {
-    min-width: 56px;
-    font-size: 12px;
+    min-width: 92px;
+    font-size: 20px;
   }
-  .hud-hand-tag {
-    font-size: 9px;
-    padding: 1px 4px;
+  .practice-dock {
+    padding: 8px 14px 10px;
+    gap: 8px;
+  }
+  .front-tempo {
+    min-width: 210px;
+  }
+  .front-loop-select {
+    min-width: 70px;
   }
 }
+
 
 
 

@@ -6,11 +6,11 @@
  * Gentle Audio Preview, Scrubber, Tap Test, and End-of-Song Completion Card.
  */
 
-import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js?v=8';
-import { ScoreLibrary } from './library.js?v=8';
-import { PianoSynth } from './synth.js?v=8';
-import { MicEngine } from './micEngine.js?v=8';
-import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=8';
+import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js?v=11';
+import { ScoreLibrary } from './library.js?v=11';
+import { PianoSynth } from './synth.js?v=11';
+import { MicEngine } from './micEngine.js?v=11';
+import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=11';
 
 function getDefaultOffsetMs() {
   return /Android/i.test(navigator.userAgent || '') ? 120 : 40;
@@ -29,12 +29,12 @@ const dom = {
   hudCombo: document.getElementById('hudCombo'),
   micBtn: document.getElementById('micBtn'),
   micBtnLabel: document.getElementById('micBtnLabel'),
+  micHeaderDot: document.getElementById('micHeaderDot'),
   playBtn: document.getElementById('playBtn'),
   playBtnIcon: document.getElementById('playBtnIcon'),
   playBtnLabel: document.getElementById('playBtnLabel'),
   restartBtn: document.getElementById('restartBtn'),
   tempoPillBtn: document.getElementById('tempoPillBtn'),
-  tempoPillText: document.getElementById('tempoPillText'),
   loopDot: document.getElementById('loopDot'),
 
   stage: document.getElementById('stage'),
@@ -92,6 +92,8 @@ const dom = {
   settingsPopover: document.getElementById('settingsPopover'),
   tempoDetail: document.getElementById('tempoDetail'),
   tempoSlider: document.getElementById('tempoSlider'),
+  tempoMinusBtn: document.getElementById('tempoMinusBtn'),
+  tempoPlusBtn: document.getElementById('tempoPlusBtn'),
   tempoResetBtn: document.getElementById('tempoResetBtn'),
   handModeGroup: document.getElementById('handModeGroup'),
   countInGroup: document.getElementById('countInGroup'),
@@ -357,14 +359,17 @@ function syncMicButtonUI(liveNoteName = null) {
   dom.micBtn.classList.toggle('active', state.micActive && !isBusy);
   dom.micBtn.classList.toggle('calibrating', isBusy);
   dom.micBtn.setAttribute('aria-pressed', state.micActive ? 'true' : 'false');
+  if (dom.micHeaderDot) {
+    dom.micHeaderDot.classList.toggle('hidden', !state.micActive);
+  }
 
   if (mic.starting) {
     dom.micBtnLabel.textContent = 'Asking…';
     dom.micMonitorText.textContent = 'Waiting for microphone permission…';
     dom.micMonitorNote.textContent = '…';
   } else if (!state.micActive) {
-    dom.micBtnLabel.textContent = 'Mic';
-    dom.micMonitorText.textContent = 'Mic off — tap Mic pill to listen';
+    dom.micBtnLabel.textContent = 'Mic Off';
+    dom.micMonitorText.textContent = 'Mic off — tap Mic button above to listen';
     dom.micMonitorNote.textContent = '—';
     dom.micMeterFill.style.width = '0%';
   } else if (mic.calibrating) {
@@ -625,7 +630,6 @@ function updateSongHeader() {
 
 function updateTempoUI() {
   const pct = Math.round(state.tempoScale * 100);
-  dom.tempoPillText.textContent = `${pct}%`;
   dom.tempoSlider.value = String(pct);
   const activeM = state.score?.getMeasureAtBeat(Math.max(0, state.currentBeat));
   const baseBpm = activeM?.bpm || state.score?.meta.bpm || 80;
@@ -679,6 +683,8 @@ function syncLoopIndicators() {
   const hasLoop = Boolean(state.loopRange);
   dom.loopDot.classList.toggle('hidden', !hasLoop);
   dom.loopClearBtn.classList.toggle('hidden', !hasLoop);
+  dom.loopApplyBtn.classList.toggle('loop-on', hasLoop);
+  dom.loopApplyBtn.textContent = hasLoop ? 'On' : 'Set';
   if (hasLoop && state.score && state.score.totalBeats > 0) {
     const leftPct = (state.loopRange.startBeat / state.score.totalBeats) * 100;
     const widthPct = ((state.loopRange.endBeat - state.loopRange.startBeat) / state.score.totalBeats) * 100;
@@ -1511,19 +1517,30 @@ function bindEvents() {
     showToast(`Created group "${name}"`);
   });
 
-  // Settings popover controls
-  dom.tempoSlider.addEventListener('input', () => {
-    state.tempoScale = Number(dom.tempoSlider.value) / 100;
+  // Front-page Tempo slider & +/- step controls
+  const applyTempoPct = (pct) => {
+    const clamped = Math.max(50, Math.min(125, Math.round(pct / 5) * 5));
+    state.tempoScale = clamped / 100;
     library.updatePrefs({ tempoScale: state.tempoScale });
     updateTempoUI();
     updateScrubberUI();
+  };
+
+  dom.tempoSlider.addEventListener('input', () => {
+    applyTempoPct(Number(dom.tempoSlider.value));
+  });
+
+  dom.tempoMinusBtn.addEventListener('click', () => {
+    applyTempoPct(Math.round(state.tempoScale * 100) - 5);
+  });
+
+  dom.tempoPlusBtn.addEventListener('click', () => {
+    applyTempoPct(Math.round(state.tempoScale * 100) + 5);
   });
 
   dom.tempoResetBtn.addEventListener('click', () => {
-    state.tempoScale = 1.0;
-    library.updatePrefs({ tempoScale: 1.0 });
-    updateTempoUI();
-    updateScrubberUI();
+    applyTempoPct(100);
+    showToast('Tempo reset to 100%');
   });
 
   dom.handModeGroup.addEventListener('click', (e) => {
@@ -1590,7 +1607,7 @@ function bindEvents() {
     syncSegmentedButtons();
   });
 
-  dom.loopApplyBtn.addEventListener('click', () => {
+  const applyLoopFromSelectors = () => {
     if (!state.score) return;
     const i1 = Number(dom.loopStartSelect.value);
     const i2 = Number(dom.loopEndSelect.value);
@@ -1612,6 +1629,25 @@ function bindEvents() {
       resetPlaybackState(mStart.startBeat);
     }
     showToast(`Looping Bar ${mStart.number}–${mEnd.number}`);
+  };
+
+  dom.loopApplyBtn.addEventListener('click', () => {
+    if (state.loopRange) {
+      // One tap on "On" toggles loop off cleanly
+      state.loopRange = null;
+      state.playOriginBeat = 0;
+      syncLoopIndicators();
+      showToast('Loop off');
+      return;
+    }
+    applyLoopFromSelectors();
+  });
+
+  dom.loopStartSelect.addEventListener('change', () => {
+    if (state.loopRange) applyLoopFromSelectors();
+  });
+  dom.loopEndSelect.addEventListener('change', () => {
+    if (state.loopRange) applyLoopFromSelectors();
   });
 
   dom.loopClearBtn.addEventListener('click', () => {
@@ -1838,8 +1874,8 @@ function setTapTestMode(enabled) {
    ========================================================================== */
 
 async function boot() {
-  // Self-heal if an installed PWA ever loaded stale cached HTML against new v7 JS
-  if (!dom.hudHands || !dom.micSyncBtn) {
+  // Self-heal if an installed PWA ever loaded stale cached HTML against new v11 JS
+  if (!dom.hudHands || !dom.micSyncBtn || !dom.tempoMinusBtn) {
     window.location.reload();
     return;
   }
@@ -1926,7 +1962,7 @@ async function boot() {
         window.location.reload();
       }
     });
-    navigator.serviceWorker.register('./sw.js?v=8')
+    navigator.serviceWorker.register('./sw.js?v=11')
       .then(reg => reg.update().catch(() => {}))
       .catch(() => {});
   }

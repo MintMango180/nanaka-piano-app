@@ -11,11 +11,11 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=8" />
+  <link rel="stylesheet" href="./styles.css?v=11" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Whisper-Quiet Single-Screen Top Bar -->
+    <!-- Whisper-Quiet Single-Screen Top Bar (extra space for score title, equal-width Play & Restart) -->
     <header class="topbar">
       <div class="topbar-left">
         <button id="libraryTrigger" class="title-pill" type="button" aria-label="Open Scores Library" aria-expanded="false">
@@ -27,42 +27,41 @@
         </button>
       </div>
 
-      <!-- Fixed-Position Per-Hand Judgment HUD (LH | RH + Combo) -->
-      <div class="topbar-center" aria-live="polite">
-        <div id="hudJudge" class="hud-judge" data-state="idle">READY</div>
-        <div id="hudHands" class="hud-hands hidden">
-          <div id="hudSlotLh" class="hud-hand-slot">
-            <span class="hud-hand-tag">LH</span>
-            <span id="hudJudgeLh" class="hud-hand-val" data-state="idle">—</span>
-          </div>
-          <span id="hudHandSep" class="hud-hand-sep" aria-hidden="true"></span>
-          <div id="hudSlotRh" class="hud-hand-slot">
-            <span class="hud-hand-tag">RH</span>
-            <span id="hudJudgeRh" class="hud-hand-val" data-state="idle">—</span>
-          </div>
-        </div>
-        <div id="hudCombo" class="hud-combo">—</div>
-      </div>
-
       <div class="topbar-right">
-        <button id="micBtn" class="icon-pill mic-pill" type="button" title="Toggle Acoustic Piano Mic (M)" aria-label="Toggle Microphone" aria-pressed="false">
-          <span id="micDot" class="mic-dot" aria-hidden="true"></span>
-          <span id="micBtnLabel">Mic</span>
-        </button>
-        <button id="playBtn" class="icon-pill primary-pill" type="button" title="Play / Pause (Space)" aria-label="Play or Pause">
+        <button id="playBtn" class="icon-pill transport-pill primary-pill" type="button" title="Play / Pause (Space)" aria-label="Play or Pause">
           <span id="playBtnIcon">▶</span>
           <span id="playBtnLabel" class="btn-label">Play</span>
         </button>
-        <button id="restartBtn" class="icon-pill" type="button" title="Restart (R)" aria-label="Restart">↺</button>
-        <button id="tempoPillBtn" class="icon-pill tempo-pill" type="button" title="Practice &amp; Colors" aria-label="Practice and Colors">
-          <span id="tempoPillText">100%</span>
+        <button id="restartBtn" class="icon-pill transport-pill" type="button" title="Restart (R)" aria-label="Restart">
+          <span aria-hidden="true">↺</span>
+          <span class="btn-label">Restart</span>
+        </button>
+        <button id="tempoPillBtn" class="icon-pill settings-gear-pill" type="button" title="Mic, Practice &amp; Colors" aria-label="Mic, Practice and Colors">
+          <span id="micHeaderDot" class="mic-header-dot hidden" title="Mic active"></span>
           <span id="loopDot" class="loop-dot hidden" title="Loop active"></span>
           <span class="gear-glyph" aria-hidden="true">⚙</span>
         </button>
       </div>
     </header>
 
-    <!-- Full-Bleed Extra-Large Scrolling Grand Staff -->
+    <!-- Lowered, Prominent Fixed-Position Per-Hand Judgment HUD (LH | RH + Combo) -->
+    <section class="stage-hud" aria-live="polite">
+      <div id="hudJudge" class="hud-judge" data-state="idle">READY</div>
+      <div id="hudHands" class="hud-hands hidden">
+        <div id="hudSlotLh" class="hud-hand-slot">
+          <span class="hud-hand-tag">LH</span>
+          <span id="hudJudgeLh" class="hud-hand-val" data-state="idle">—</span>
+        </div>
+        <span id="hudHandSep" class="hud-hand-sep" aria-hidden="true"></span>
+        <div id="hudSlotRh" class="hud-hand-slot">
+          <span class="hud-hand-tag">RH</span>
+          <span id="hudJudgeRh" class="hud-hand-val" data-state="idle">—</span>
+        </div>
+      </div>
+      <div id="hudCombo" class="hud-combo">—</div>
+    </section>
+
+    <!-- Full-Bleed Scrolling Grand Staff -->
     <main id="stage" class="stage" aria-label="Interactive Piano Score">
       <canvas id="scoreCanvas"></canvas>
 
@@ -129,16 +128,41 @@
       </div>
     </main>
 
-    <!-- Quiet Bottom Scrubber & Measure Progress -->
-    <footer class="scrubber-bar">
-      <span id="measureReadout" class="scrub-text">Bar 1 / 1</span>
-      <div id="scrubberTrack" class="scrubber-track" role="slider" aria-label="Song Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
-        <div id="scrubberLoop" class="scrubber-loop hidden"></div>
-        <div id="scrubberFill" class="scrubber-fill"></div>
-        <div id="scrubberSections" class="scrubber-sections"></div>
-        <div id="scrubberThumb" class="scrubber-thumb"></div>
+    <!-- Raised Scrubber + Front-Page Practice Dock (Tempo Slider & A–B Loop) -->
+    <footer class="practice-dock">
+      <div class="scrubber-bar">
+        <span id="measureReadout" class="scrub-text">Bar 1 / 1</span>
+        <div id="scrubberTrack" class="scrubber-track" role="slider" aria-label="Song Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+          <div id="scrubberLoop" class="scrubber-loop hidden"></div>
+          <div id="scrubberFill" class="scrubber-fill"></div>
+          <div id="scrubberSections" class="scrubber-sections"></div>
+          <div id="scrubberThumb" class="scrubber-thumb"></div>
+        </div>
+        <span id="timeReadout" class="scrub-text tabular">0:00 / 0:00</span>
       </div>
-      <span id="timeReadout" class="scrub-text tabular">0:00 / 0:00</span>
+
+      <div class="front-controls">
+        <!-- Front-Page Tempo Slider -->
+        <div class="front-tempo">
+          <span class="front-label">Tempo</span>
+          <button id="tempoMinusBtn" class="mini-step-btn" type="button" aria-label="Decrease tempo">−</button>
+          <input id="tempoSlider" class="front-tempo-slider" type="range" min="50" max="125" step="5" value="100" aria-label="Tempo percentage" />
+          <button id="tempoPlusBtn" class="mini-step-btn" type="button" aria-label="Increase tempo">+</button>
+          <button id="tempoResetBtn" class="tempo-readout-btn tabular" type="button" title="Tap to reset to 100%">
+            <span id="tempoDetail">100% · 80 BPM</span>
+          </button>
+        </div>
+
+        <!-- Front-Page Measure Loop (A–B) -->
+        <div class="front-loop">
+          <span class="front-label">Loop</span>
+          <select id="loopStartSelect" class="compact-select front-loop-select" aria-label="Loop start bar"></select>
+          <span class="loop-dash" aria-hidden="true">–</span>
+          <select id="loopEndSelect" class="compact-select front-loop-select" aria-label="Loop end bar"></select>
+          <button id="loopApplyBtn" class="mini-btn accent front-loop-btn" type="button">Set</button>
+          <button id="loopClearBtn" class="mini-btn hidden" type="button" title="Clear loop" aria-label="Clear loop">✕</button>
+        </div>
+      </div>
     </footer>
 
     <!-- Backdrop for Drawer & Popovers -->
@@ -213,50 +237,18 @@
     <section id="settingsPopover" class="popover hidden" aria-label="Practice Settings and Finger Colors">
       <div class="popover-section">
         <div class="popover-row">
-          <span class="popover-label">Tempo</span>
-          <span id="tempoDetail" class="popover-value tabular">100% · 80 BPM</span>
-        </div>
-        <div class="slider-row">
-          <input id="tempoSlider" type="range" min="50" max="125" step="5" value="100" />
-          <button id="tempoResetBtn" class="mini-btn" type="button">100%</button>
-        </div>
-      </div>
-
-      <div class="popover-section">
-        <div class="popover-row">
-          <span class="popover-label">Hands</span>
-          <div id="handModeGroup" class="seg-group" role="group" aria-label="Practice hands">
-            <button type="button" class="seg-btn active" data-hand="both">Both</button>
-            <button type="button" class="seg-btn" data-hand="rh">RH</button>
-            <button type="button" class="seg-btn" data-hand="lh">LH</button>
-          </div>
-        </div>
-        <div class="popover-row">
-          <span class="popover-label">Count-In</span>
-          <div id="countInGroup" class="seg-group" role="group" aria-label="Count-in beats">
-            <button type="button" class="seg-btn" data-countin="0">Off</button>
-            <button type="button" class="seg-btn" data-countin="3">3</button>
-            <button type="button" class="seg-btn active" data-countin="5">5</button>
-          </div>
-        </div>
-        <div class="popover-row">
-          <span class="popover-label">Score Size</span>
-          <div id="scoreSizeGroup" class="seg-group" role="group" aria-label="Score display size">
-            <button type="button" class="seg-btn active" data-size="compact">Compact</button>
-            <button type="button" class="seg-btn" data-size="medium">Medium</button>
-            <button type="button" class="seg-btn" data-size="large">Large</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="popover-section">
-        <div class="popover-row">
           <span class="popover-label">Acoustic Piano Mic</span>
-          <button id="micCalibrateBtn" class="mini-btn" type="button">Calibrate</button>
+          <div class="inline-actions">
+            <button id="micBtn" class="mini-mic-btn mic-pill" type="button" title="Toggle Acoustic Piano Mic (M)" aria-label="Toggle Microphone" aria-pressed="false">
+              <span id="micDot" class="mic-dot" aria-hidden="true"></span>
+              <span id="micBtnLabel">Mic Off</span>
+            </button>
+            <button id="micCalibrateBtn" class="mini-btn" type="button">Calibrate</button>
+          </div>
         </div>
         <div class="mic-monitor-box">
           <div class="mic-monitor-top">
-            <span id="micMonitorText" class="mic-monitor-text">Mic off — tap Mic pill to listen</span>
+            <span id="micMonitorText" class="mic-monitor-text">Mic off — tap Mic button above to listen</span>
             <span id="micMonitorNote" class="mic-monitor-note">—</span>
           </div>
           <div class="mic-meter-track">
@@ -303,19 +295,29 @@
 
       <div class="popover-section">
         <div class="popover-row">
-          <span class="popover-label">Measure Loop (A–B)</span>
-          <button id="loopClearBtn" class="mini-btn hidden" type="button">Clear</button>
+          <span class="popover-label">Hands</span>
+          <div id="handModeGroup" class="seg-group" role="group" aria-label="Practice hands">
+            <button type="button" class="seg-btn active" data-hand="both">Both</button>
+            <button type="button" class="seg-btn" data-hand="rh">RH</button>
+            <button type="button" class="seg-btn" data-hand="lh">LH</button>
+          </div>
         </div>
-        <div class="loop-controls">
-          <label class="inline-field">
-            <span>From</span>
-            <select id="loopStartSelect" class="compact-select"></select>
-          </label>
-          <label class="inline-field">
-            <span>To</span>
-            <select id="loopEndSelect" class="compact-select"></select>
-          </label>
-          <button id="loopApplyBtn" class="mini-btn accent" type="button">Set</button>
+        <div class="popover-row">
+          <span class="popover-label">Count-In</span>
+          <div id="countInGroup" class="seg-group" role="group" aria-label="Count-in beats">
+            <button type="button" class="seg-btn" data-countin="0">Off</button>
+            <button type="button" class="seg-btn" data-countin="3">3</button>
+            <button type="button" class="seg-btn active" data-countin="5">5</button>
+          </div>
+        </div>
+        <div class="popover-row">
+          <span class="popover-label">Score Size</span>
+          <div id="scoreSizeGroup" class="seg-group" role="group" aria-label="Score display size">
+            <button type="button" class="seg-btn" data-size="small">Small</button>
+            <button type="button" class="seg-btn active" data-size="compact">Compact</button>
+            <button type="button" class="seg-btn" data-size="medium">Medium</button>
+            <button type="button" class="seg-btn" data-size="large">Large</button>
+          </div>
         </div>
       </div>
 
@@ -362,6 +364,6 @@
     <div id="toast" class="toast hidden" role="status"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=8"></script>
+  <script type="module" src="./js/app.js?v=11"></script>
 </body>
 </html>
