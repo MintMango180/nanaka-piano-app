@@ -1,18 +1,18 @@
-const CACHE_NAME = 'nanaka-piano-v6';
+const CACHE_NAME = 'nanaka-piano-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=6',
+  './styles.css?v=7',
   './manifest.json',
-  './js/app.js?v=6',
-  './js/theory.js?v=6',
-  './js/scoreEngine.js?v=6',
-  './js/renderer.js?v=6',
-  './js/library.js?v=6',
-  './js/synth.js?v=6',
-  './js/dsp.js?v=6',
-  './js/micEngine.js?v=6',
-  './js/rhythmJudge.js?v=6',
+  './js/app.js?v=7',
+  './js/theory.js?v=7',
+  './js/scoreEngine.js?v=7',
+  './js/renderer.js?v=7',
+  './js/library.js?v=7',
+  './js/synth.js?v=7',
+  './js/dsp.js?v=7',
+  './js/micEngine.js?v=7',
+  './js/rhythmJudge.js?v=7',
   './songs/index.json',
   './songs/morning-prelude.json',
   './songs/hanon-finger-warmup.json',
@@ -47,11 +47,19 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Network-first with ETag revalidation (`cache: 'no-cache'`) so online tablets never serve stale JS
+// Network-first with ETag revalidation (`cache: 'no-cache'`) so installed PWAs always stay in sync
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+
+  const isNav = event.request.mode === 'navigate';
+  const matchFallback = () =>
+    caches.match(event.request).then((exact) => {
+      if (exact) return exact;
+      if (isNav) return caches.match('./index.html') || caches.match('./');
+      return caches.match(event.request, { ignoreSearch: true });
+    });
 
   event.respondWith(
     fetch(event.request, { cache: 'no-cache' })
@@ -61,8 +69,8 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           return res;
         }
-        return caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || res);
+        return matchFallback().then((cached) => cached || res);
       })
-      .catch(() => caches.match(event.request, { ignoreSearch: true }))
+      .catch(() => matchFallback())
   );
 });

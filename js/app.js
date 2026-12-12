@@ -6,11 +6,11 @@
  * Gentle Audio Preview, Scrubber, Tap Test, and End-of-Song Completion Card.
  */
 
-import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js?v=6';
-import { ScoreLibrary } from './library.js?v=6';
-import { PianoSynth } from './synth.js?v=6';
-import { MicEngine } from './micEngine.js?v=6';
-import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=6';
+import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js?v=7';
+import { ScoreLibrary } from './library.js?v=7';
+import { PianoSynth } from './synth.js?v=7';
+import { MicEngine } from './micEngine.js?v=7';
+import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=7';
 
 function getDefaultOffsetMs() {
   return /Android/i.test(navigator.userAgent || '') ? 120 : 40;
@@ -814,182 +814,189 @@ function handleUserTapTest(nowSec) {
 let lastFrameTs = performance.now();
 
 function animationLoop(ts) {
-  const dt = Math.min(0.05, (ts - lastFrameTs) / 1000);
+  const rawDt = (ts - lastFrameTs) / 1000;
+  const dt = Number.isFinite(rawDt) ? Math.max(0, Math.min(0.05, rawDt)) : 0.016;
   lastFrameTs = ts;
   const nowSec = ts / 1000;
   const nowMs = performance.now();
 
-  // Sample microphone every frame when active (updates top-bar Live · C4 pill, Settings monitor, & Sync)
-  if (state.micActive) {
-    const telemetry = mic.sample(nowMs);
-    const heardName = telemetry.monitorNote?.name || null;
-    if (!telemetry.calibrating) {
-      syncMicButtonUI(heardName);
+  try {
+    if (!Number.isFinite(state.currentBeat)) state.currentBeat = 0;
+
+    // Sample microphone every frame when active (updates top-bar Live · C4 pill, Settings monitor, & Sync)
+    if (state.micActive) {
+      const telemetry = mic.sample(nowMs);
+      const heardName = telemetry.monitorNote?.name || null;
+      if (!telemetry.calibrating) {
+        syncMicButtonUI(heardName);
+      }
+      if (state.syncSession) {
+        stepSyncCalibration(nowMs);
+      }
+      const popoverOpen = !dom.settingsPopover.classList.contains('hidden');
+      if (popoverOpen) {
+        dom.micMeterFill.style.width = `${Math.round(telemetry.level01 * 100)}%`;
+        if (telemetry.calibrating) {
+          dom.micMonitorText.textContent = 'Calibrating quiet room noise…';
+          dom.micMonitorNote.textContent = '…';
+        } else if (heardName) {
+          dom.micMonitorText.textContent = 'Listening · Piano heard';
+          dom.micMonitorNote.textContent = heardName;
+        } else {
+          dom.micMonitorText.textContent = 'Listening · Quiet (play a key)';
+          dom.micMonitorNote.textContent = '—';
+        }
+      }
     }
-    if (state.syncSession) {
-      stepSyncCalibration(nowMs);
-    }
-    const popoverOpen = !dom.settingsPopover.classList.contains('hidden');
-    if (popoverOpen) {
-      dom.micMeterFill.style.width = `${Math.round(telemetry.level01 * 100)}%`;
-      if (telemetry.calibrating) {
-        dom.micMonitorText.textContent = 'Calibrating quiet room noise…';
-        dom.micMonitorNote.textContent = '…';
-      } else if (heardName) {
-        dom.micMonitorText.textContent = 'Listening · Piano heard';
-        dom.micMonitorNote.textContent = heardName;
+
+    if (state.score && state.playing) {
+      const tempoMeasureBeat = Math.max(0, Math.max(state.currentBeat, state.playOriginBeat));
+      const m = state.score.getMeasureAtBeat(tempoMeasureBeat);
+      const effectiveBpm = (m?.bpm || state.score.meta.bpm || 80) * state.tempoScale;
+      const deltaBeats = (dt * effectiveBpm) / 60;
+
+      state.lastBeat = state.currentBeat;
+      state.currentBeat += deltaBeats;
+
+      const inCountIn = state.currentBeat < state.playOriginBeat;
+
+      if (inCountIn) {
+        const remaining = Math.min(state.countInBeats, Math.ceil(state.playOriginBeat - state.currentBeat));
+        if (remaining >= 1 && remaining !== state.lastCountInNum) {
+          state.lastCountInNum = remaining;
+          const comboVal = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
+          setHudStatus('countin', String(remaining), comboVal);
+          if (synth.playCountInClick(remaining === 1) && state.micActive) {
+            mic.suppressFor(80);
+          }
+        }
       } else {
-        dom.micMonitorText.textContent = 'Listening · Quiet (play a key)';
-        dom.micMonitorNote.textContent = '—';
-      }
-    }
-  }
-
-  if (state.score && state.playing) {
-    const tempoMeasureBeat = Math.max(0, Math.max(state.currentBeat, state.playOriginBeat));
-    const m = state.score.getMeasureAtBeat(tempoMeasureBeat);
-    const effectiveBpm = (m?.bpm || state.score.meta.bpm || 80) * state.tempoScale;
-    const deltaBeats = (dt * effectiveBpm) / 60;
-
-    state.lastBeat = state.currentBeat;
-    state.currentBeat += deltaBeats;
-
-    const inCountIn = state.currentBeat < state.playOriginBeat;
-
-    if (inCountIn) {
-      const remaining = Math.min(state.countInBeats, Math.ceil(state.playOriginBeat - state.currentBeat));
-      if (remaining >= 1 && remaining !== state.lastCountInNum) {
-        state.lastCountInNum = remaining;
-        const comboVal = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
-        setHudStatus('countin', String(remaining), comboVal);
-        if (synth.playCountInClick(remaining === 1) && state.micActive) {
-          mic.suppressFor(80);
+        if (state.lastCountInNum !== null) {
+          state.lastCountInNum = null;
+          if (state.micActive) mic.resetTriggers();
+          const comboVal = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
+          showPerHandHud(comboVal, { clearValues: true });
         }
-      }
-    } else {
-      if (state.lastCountInNum !== null) {
-        state.lastCountInNum = null;
-        if (state.micActive) mic.resetTriggers();
-        const comboVal = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
-        showPerHandHud(comboVal, { clearValues: true });
-      }
 
-      // High-band gentle metronome clicks (no long mic blindfold during live playing!)
-      if (synth.metronomeEnabled && m) {
-        const pulseUnit = m.timeSig.pulseBeats || 1;
-        const localPulse = Math.floor((state.currentBeat - m.startBeat + 1e-4) / pulseUnit);
-        const key = `${m.index}:${localPulse}`;
-        if (key !== state.lastPulseKey) {
-          state.lastPulseKey = key;
-          synth.playMetronomeClick(localPulse === 0);
+        // High-band gentle metronome clicks (no long mic blindfold during live playing!)
+        if (synth.metronomeEnabled && m) {
+          const pulseUnit = m.timeSig.pulseBeats || 1;
+          const localPulse = Math.floor((state.currentBeat - m.startBeat + 1e-4) / pulseUnit);
+          const key = `${m.index}:${localPulse}`;
+          if (key !== state.lastPulseKey) {
+            state.lastPulseKey = key;
+            synth.playMetronomeClick(localPulse === 0);
+          }
         }
-      }
 
-      if (state.micActive) {
-        // === LIVE ACOUSTIC PIANO PER-HAND MICROPHONE JUDGMENT ===
-        const { handEvents } = judge.evaluateMicFrame({
-          score: state.score,
-          currentBeat: state.currentBeat,
-          playOriginBeat: state.playOriginBeat,
-          effectiveBpm,
-          checkPitchFn: (midi, opts) => mic.checkTargetPitch(midi, opts, nowMs),
-          onPitchMatched: (midi) => mic.notifyMidiMatched(midi, nowMs),
-        });
+        if (state.micActive) {
+          // === LIVE ACOUSTIC PIANO PER-HAND MICROPHONE JUDGMENT ===
+          const { handEvents } = judge.evaluateMicFrame({
+            score: state.score,
+            currentBeat: state.currentBeat,
+            playOriginBeat: state.playOriginBeat,
+            effectiveBpm,
+            checkPitchFn: (midi, opts) => mic.checkTargetPitch(midi, opts, nowMs),
+            onPitchMatched: (midi) => mic.notifyMidiMatched(midi, nowMs),
+          });
 
-        if (handEvents.length > 0) {
-          const frameByHand = { lh: null, rh: null };
-          for (const ev of handEvents) {
-            frameByHand[ev.hand] = pickWorseQuality(frameByHand[ev.hand], ev.quality);
-            if (ev.quality === 'miss') {
-              for (const missedNote of ev.missedNotes) {
-                renderer.triggerMiss(missedNote, nowSec);
+          if (handEvents.length > 0) {
+            const frameByHand = { lh: null, rh: null };
+            for (const ev of handEvents) {
+              frameByHand[ev.hand] = pickWorseQuality(frameByHand[ev.hand], ev.quality);
+              if (ev.quality === 'miss') {
+                for (const missedNote of ev.missedNotes) {
+                  renderer.triggerMiss(missedNote, nowSec);
+                }
+              } else {
+                // Perfect fires crisp 波紋 + click snap; Good stays calm without ripple
+                for (const n of ev.notes) {
+                  renderer.triggerHit(n, nowSec, ev.quality);
+                }
               }
-            } else {
-              // Perfect fires crisp 波紋 + click snap; Good stays calm without ripple
-              for (const n of ev.notes) {
-                renderer.triggerHit(n, nowSec, ev.quality);
+            }
+            if (frameByHand.lh) setHandHud('lh', frameByHand.lh, judge.combo);
+            if (frameByHand.rh) setHandHud('rh', frameByHand.rh, judge.combo);
+          }
+        } else if (state.tapTestMode) {
+          // === TAP RHYTHM TEST MODE (PER-HAND) ===
+          const { goodMs } = judge.getWindowsMs(null);
+          const missLagBeats = ((goodMs + 25) / 1000) * (effectiveBpm / 60);
+          const missedHands = new Set();
+          for (const g of getHandChordGroups(state.score)) {
+            if (g.startBeat < state.playOriginBeat - 1e-4) continue;
+            if (!judge.isHandActive(g.hand)) continue;
+            if (!judge.resolvedGroups.has(g.id) && state.currentBeat > g.startBeat + missLagBeats) {
+              judge.recordManualGroupOutcome(g, 'miss');
+              for (const n of g.notes) renderer.triggerMiss(n, nowSec);
+              missedHands.add(g.hand);
+            }
+          }
+          for (const h of missedHands) {
+            setHandHud(h, 'miss', 0);
+          }
+        } else {
+          // === AUTO-PREVIEW MODE (Gentle Guide Piano + Crisp 波紋) ===
+          const hitHands = new Set();
+          for (const n of state.score.attackNotes) {
+            if (n.startBeat < state.playOriginBeat - 1e-4) continue;
+            const crossed = (state.lastBeat < state.playOriginBeat && n.startBeat >= state.playOriginBeat && n.startBeat <= state.currentBeat)
+              || (n.startBeat > state.lastBeat && n.startBeat <= state.currentBeat);
+            if (crossed && !state.previewTriggeredIds.has(n.id)) {
+              state.previewTriggeredIds.add(n.id);
+              const isActiveHand = state.handMode === 'both' || n.hand === state.handMode;
+              const holdSec = Math.max(0.2, (n.holdDurBeats * 60) / effectiveBpm);
+              const vel = isActiveHand ? (n.hand === 'rh' ? 0.74 : 0.56) : 0.24;
+              synth.playNote(n.midi, holdSec, vel);
+              if (isActiveHand) {
+                renderer.triggerHit(n, nowSec, 'perfect');
+                hitHands.add(n.hand === 'lh' ? 'lh' : 'rh');
               }
             }
           }
-          if (frameByHand.lh) setHandHud('lh', frameByHand.lh, judge.combo);
-          if (frameByHand.rh) setHandHud('rh', frameByHand.rh, judge.combo);
-        }
-      } else if (state.tapTestMode) {
-        // === TAP RHYTHM TEST MODE (PER-HAND) ===
-        const { goodMs } = judge.getWindowsMs(null);
-        const missLagBeats = ((goodMs + 25) / 1000) * (effectiveBpm / 60);
-        const missedHands = new Set();
-        for (const g of getHandChordGroups(state.score)) {
-          if (g.startBeat < state.playOriginBeat - 1e-4) continue;
-          if (!judge.isHandActive(g.hand)) continue;
-          if (!judge.resolvedGroups.has(g.id) && state.currentBeat > g.startBeat + missLagBeats) {
-            judge.recordManualGroupOutcome(g, 'miss');
-            for (const n of g.notes) renderer.triggerMiss(n, nowSec);
-            missedHands.add(g.hand);
-          }
-        }
-        for (const h of missedHands) {
-          setHandHud(h, 'miss', 0);
-        }
-      } else {
-        // === AUTO-PREVIEW MODE (Gentle Guide Piano + Crisp 波紋) ===
-        const hitHands = new Set();
-        for (const n of state.score.attackNotes) {
-          if (n.startBeat < state.playOriginBeat - 1e-4) continue;
-          const crossed = (state.lastBeat < state.playOriginBeat && n.startBeat >= state.playOriginBeat && n.startBeat <= state.currentBeat)
-            || (n.startBeat > state.lastBeat && n.startBeat <= state.currentBeat);
-          if (crossed && !state.previewTriggeredIds.has(n.id)) {
-            state.previewTriggeredIds.add(n.id);
-            const isActiveHand = state.handMode === 'both' || n.hand === state.handMode;
-            const holdSec = Math.max(0.2, (n.holdDurBeats * 60) / effectiveBpm);
-            const vel = isActiveHand ? (n.hand === 'rh' ? 0.74 : 0.56) : 0.24;
-            synth.playNote(n.midi, holdSec, vel);
-            if (isActiveHand) {
-              renderer.triggerHit(n, nowSec, 'perfect');
-              hitHands.add(n.hand === 'lh' ? 'lh' : 'rh');
+          if (hitHands.size > 0) {
+            state.previewCombo += hitHands.size;
+            for (const h of hitHands) {
+              setHandHud(h, 'perfect', state.previewCombo);
             }
           }
         }
-        if (hitHands.size > 0) {
-          state.previewCombo += hitHands.size;
-          for (const h of hitHands) {
-            setHandHud(h, 'perfect', state.previewCombo);
+      }
+
+      // Handle A–B loop wrap-around (with full count-in!) or end-of-song completion card
+      if (state.loopRange && state.currentBeat >= state.loopRange.endBeat) {
+        startWithCountIn(state.loopRange.startBeat, { resetStats: false });
+      } else if (!state.loopRange && state.currentBeat >= state.score.totalBeats + 0.65) {
+        // Flush any trailing unjudged hand-chord groups cleanly as misses
+        if (state.micActive || state.tapTestMode) {
+          const flushed = judge.flushRemainingAsMiss(state.score, state.playOriginBeat);
+          for (const ev of flushed) {
+            for (const missedNote of ev.missedNotes) {
+              renderer.triggerMiss(missedNote, nowSec);
+            }
           }
         }
+        state.currentBeat = state.score.totalBeats;
+        state.playing = false;
+        updatePlayButton();
+        setHudStatus('idle', 'COMPLETE', (state.micActive || state.tapTestMode) ? judge.maxCombo : state.previewCombo);
+        showCompletionCard();
       }
+
+      updateScrubberUI();
     }
 
-    // Handle A–B loop wrap-around (with full count-in!) or end-of-song completion card
-    if (state.loopRange && state.currentBeat >= state.loopRange.endBeat) {
-      startWithCountIn(state.loopRange.startBeat, { resetStats: false });
-    } else if (!state.loopRange && state.currentBeat >= state.score.totalBeats + 0.65) {
-      // Flush any trailing unjudged hand-chord groups cleanly as misses
-      if (state.micActive || state.tapTestMode) {
-        const flushed = judge.flushRemainingAsMiss(state.score, state.playOriginBeat);
-        for (const ev of flushed) {
-          for (const missedNote of ev.missedNotes) {
-            renderer.triggerMiss(missedNote, nowSec);
-          }
-        }
-      }
-      state.currentBeat = state.score.totalBeats;
-      state.playing = false;
-      updatePlayButton();
-      setHudStatus('idle', 'COMPLETE', (state.micActive || state.tapTestMode) ? judge.maxCombo : state.previewCombo);
-      showCompletionCard();
-    }
-
-    updateScrubberUI();
+    renderer.render(state.score, state.currentBeat, nowSec, dt, {
+      loopRange: state.loopRange,
+      countInBeats: state.countInBeats,
+      playOriginBeat: state.playOriginBeat,
+      handMode: state.handMode,
+    });
+  } catch (err) {
+    console.error('Animation loop error:', err);
+  } finally {
+    requestAnimationFrame(animationLoop);
   }
-
-  renderer.render(state.score, state.currentBeat, nowSec, dt, {
-    loopRange: state.loopRange,
-    countInBeats: state.countInBeats,
-    playOriginBeat: state.playOriginBeat,
-    handMode: state.handMode,
-  });
-
-  requestAnimationFrame(animationLoop);
 }
 
 /* ==========================================================================
@@ -1796,6 +1803,18 @@ function bindEvents() {
     }
   });
 
+  // Recover canvas & frame timing after Android standalone PWA background/resume or rotation
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      lastFrameTs = performance.now();
+      renderer.invalidateSize();
+      mic.resumeIfNeeded();
+    }
+  });
+  window.addEventListener('resize', () => {
+    renderer.invalidateSize();
+  });
+
   // Clean up mic stream on page hide (prevents stuck iPad audioSession)
   window.addEventListener('pagehide', () => {
     if (state.micActive) mic.stop();
@@ -1819,6 +1838,12 @@ function setTapTestMode(enabled) {
    ========================================================================== */
 
 async function boot() {
+  // Self-heal if an installed PWA ever loaded stale cached HTML against new v7 JS
+  if (!dom.hudHands || !dom.micSyncBtn) {
+    window.location.reload();
+    return;
+  }
+
   const prefs = library.getPrefs();
   renderer.setFingerColors(prefs.fingerColors);
   renderer.showFingerDigits = prefs.showFingerDigits;
@@ -1901,7 +1926,7 @@ async function boot() {
         window.location.reload();
       }
     });
-    navigator.serviceWorker.register('./sw.js?v=6')
+    navigator.serviceWorker.register('./sw.js?v=7')
       .then(reg => reg.update().catch(() => {}))
       .catch(() => {});
   }
