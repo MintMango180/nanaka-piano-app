@@ -118,8 +118,9 @@ export class ScoreRenderer {
    * Render one frame of the scrolling score.
    */
   render(score, currentBeat, nowSec, dt, options = {}) {
-    const { loopRange = null, countInBeats = 0, playOriginBeat = 0 } = options;
+    const { loopRange = null, countInBeats = 0, playOriginBeat = 0, handMode = 'both' } = options;
     this._activePlayOriginBeat = playOriginBeat;
+    this._activeHandMode = handMode;
     const canvas = this.canvas;
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -413,15 +414,16 @@ export class ScoreRenderer {
         const ny = this.staffStepToY(n.staff, n.staffStep);
         const col = this.getNoteColor(n);
         const st = this.noteStates.get(n.id);
+        const handDimmed = this._activeHandMode !== 'both' && n.hand !== this._activeHandMode;
 
         // Soft upcoming bar
-        ctx.fillStyle = hexToRgba(col, 0.16);
+        ctx.fillStyle = hexToRgba(col, handDimmed ? 0.06 : 0.16);
         ctx.beginPath();
         ctx.roundRect(barStartX, ny - barH / 2, barW, barH, barH / 2);
         ctx.fill();
 
         // Active fill as note holds across the judgment line!
-        if (currentBeat > n.startBeat && (!st || st.state !== 'miss')) {
+        if (!handDimmed && currentBeat > n.startBeat && (!st || st.state !== 'miss')) {
           const heldX = Math.min(barStartX + barW, judgeX);
           const heldW = Math.max(0, heldX - barStartX);
           if (heldW > 1) {
@@ -433,7 +435,7 @@ export class ScoreRenderer {
         }
 
         // Crisp vertical release end-cap tick
-        ctx.strokeStyle = hexToRgba(col, 0.58);
+        ctx.strokeStyle = hexToRgba(col, handDimmed ? 0.18 : 0.58);
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(barStartX + barW, ny - barH * 0.65);
@@ -814,6 +816,9 @@ export class ScoreRenderer {
 
   resolveDrawColor(note, currentBeat, nowSec) {
     const base = this.getNoteColor(note);
+    if (this._activeHandMode !== 'both' && note.hand !== this._activeHandMode) {
+      return hexToRgba(base, 0.22);
+    }
     if (this._activePlayOriginBeat > 0 && note.startBeat < this._activePlayOriginBeat - 1e-4) {
       return hexToRgba(base, 0.22);
     }

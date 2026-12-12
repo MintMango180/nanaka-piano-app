@@ -1,19 +1,24 @@
 /**
- * Nanaka Piano — Main Single-Screen Application Controller.
+ * Nanaka Piano — Main Single-Screen Application Controller (Phase 2).
  * Coordinates the Universal Score Engine, Zen Concert v4 Canvas Renderer,
- * Grouped Scores Library (with sort, filter & custom reordering),
- * 5-Count Countdown (start, restart, loop), Gentle Audio Preview, Scrubber, and Tap Test.
+ * Acoustic Upright Piano MicEngine + RhythmJudge, One-Hand Practice Filter,
+ * Grouped Scores Library (with sort/filter/reorder), 5-Count Countdown,
+ * Gentle Audio Preview, Scrubber, Tap Test, and End-of-Song Completion Card.
  */
 
 import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js';
 import { ScoreLibrary } from './library.js';
 import { PianoSynth } from './synth.js';
+import { MicEngine } from './micEngine.js';
+import { RhythmJudge } from './rhythmJudge.js';
 
 const dom = {
   songTitle: document.getElementById('songTitle'),
   songMeta: document.getElementById('songMeta'),
   hudJudge: document.getElementById('hudJudge'),
   hudCombo: document.getElementById('hudCombo'),
+  micBtn: document.getElementById('micBtn'),
+  micBtnLabel: document.getElementById('micBtnLabel'),
   playBtn: document.getElementById('playBtn'),
   playBtnIcon: document.getElementById('playBtnIcon'),
   playBtnLabel: document.getElementById('playBtnLabel'),
@@ -27,6 +32,22 @@ const dom = {
   tapTestBadge: document.getElementById('tapTestBadge'),
   exitTapTestBtn: document.getElementById('exitTapTestBtn'),
   dropOverlay: document.getElementById('dropOverlay'),
+
+  completeOverlay: document.getElementById('completeOverlay'),
+  closeCompleteBtn: document.getElementById('closeCompleteBtn'),
+  completeHeadline: document.getElementById('completeHeadline'),
+  completeSongName: document.getElementById('completeSongName'),
+  completeStats: document.getElementById('completeStats'),
+  completeBreakdown: document.getElementById('completeBreakdown'),
+  statAccuracy: document.getElementById('statAccuracy'),
+  statMaxCombo: document.getElementById('statMaxCombo'),
+  statPerfect: document.getElementById('statPerfect'),
+  statGood: document.getElementById('statGood'),
+  statMiss: document.getElementById('statMiss'),
+  completeReplayBtn: document.getElementById('completeReplayBtn'),
+  completeNextBtn: document.getElementById('completeNextBtn'),
+  completeNextMain: document.getElementById('completeNextMain'),
+  completeNextSub: document.getElementById('completeNextSub'),
 
   measureReadout: document.getElementById('measureReadout'),
   timeReadout: document.getElementById('timeReadout'),
@@ -59,8 +80,21 @@ const dom = {
   tempoDetail: document.getElementById('tempoDetail'),
   tempoSlider: document.getElementById('tempoSlider'),
   tempoResetBtn: document.getElementById('tempoResetBtn'),
+  handModeGroup: document.getElementById('handModeGroup'),
   countInGroup: document.getElementById('countInGroup'),
   scoreSizeGroup: document.getElementById('scoreSizeGroup'),
+
+  micCalibrateBtn: document.getElementById('micCalibrateBtn'),
+  micMonitorText: document.getElementById('micMonitorText'),
+  micMonitorNote: document.getElementById('micMonitorNote'),
+  micMeterFill: document.getElementById('micMeterFill'),
+  micSensSlider: document.getElementById('micSensSlider'),
+  micSensVal: document.getElementById('micSensVal'),
+  micOffsetSlider: document.getElementById('micOffsetSlider'),
+  micOffsetVal: document.getElementById('micOffsetVal'),
+  micOffsetResetBtn: document.getElementById('micOffsetResetBtn'),
+  strictnessGroup: document.getElementById('strictnessGroup'),
+
   loopStartSelect: document.getElementById('loopStartSelect'),
   loopEndSelect: document.getElementById('loopEndSelect'),
   loopApplyBtn: document.getElementById('loopApplyBtn'),
@@ -79,6 +113,8 @@ const dom = {
 const renderer = new ScoreRenderer(dom.canvas);
 const library = new ScoreLibrary();
 const synth = new PianoSynth();
+const mic = new MicEngine();
+const judge = new RhythmJudge();
 
 const state = {
   activeSongId: null,
@@ -86,18 +122,22 @@ const state = {
   playing: false,
   currentBeat: 0,
   lastBeat: -0.001,
-  playOriginBeat: 0,      // Active playback/judgment start beat (currentBeat < playOriginBeat => count-in)
-  countInBeats: 5,        // Default 5-count preparation (0 | 3 | 5)
+  playOriginBeat: 0,
+  countInBeats: 5,
   tempoScale: 1.0,
-  loopRange: null,        // { startMeasureIdx, endMeasureIdx, startBeat, endBeat }
+  handMode: 'both',        // 'both' | 'rh' | 'lh'
+  loopRange: null,         // { startMeasureIdx, endMeasureIdx, startBeat, endBeat }
   tapTestMode: false,
-  combo: 0,
-  judgedIds: new Set(),
+  micActive: false,
+  guideAudioBeforeMic: null,
+  previewCombo: 0,
+  previewTriggeredIds: new Set(),
   lastPulseKey: null,
   lastCountInNum: null,
   expandedToolId: null,
   swapFingerSelection: null,
   dragScoreId: null,
+  nextInGroup: null,
   toastTimer: null,
 };
 
@@ -111,10 +151,10 @@ function showToast(message) {
   clearTimeout(state.toastTimer);
   state.toastTimer = setTimeout(() => {
     dom.toast.classList.add('hidden');
-  }, 2400);
+  }, 2500);
 }
 
-function setHud(stateKey, text, comboVal = state.combo) {
+function setHud(stateKey, text, comboVal = 0) {
   dom.hudJudge.dataset.state = stateKey;
   dom.hudJudge.textContent = text;
   dom.hudJudge.classList.remove('pop');
@@ -129,64 +169,202 @@ function getStartOriginBeat() {
   return state.loopRange ? state.loopRange.startBeat : 0;
 }
 
-/**
- * Reset cleanly to a paused starting position (no count-in until Play is tapped).
- */
+function hideCompletionCard() {
+  dom.completeOverlay.classList.add('hidden');
+}
+
+function showCompletionCard() {
+  if (!state.score) return;
+  const isScoredMode = state.micActive || state.tapTestMode;
+  const summary = judge.getSummary();
+
+  dom.completeSongName.textContent = state.score.meta.title;
+  if (isScoredMode && summary.total > 0) {
+    dom.completeHeadline.textContent = summary.label;
+    dom.statAccuracy.textContent = `${summary.accuracy}%`;
+    dom.statMaxCombo.textContent = String(summary.maxCombo);
+    dom.statPerfect.textContent = String(summary.perfect);
+    dom.statGood.textContent = String(summary.good);
+    dom.statMiss.textContent = String(summary.miss);
+    dom.completeStats.classList.remove('hidden');
+    dom.completeBreakdown.classList.remove('hidden');
+  } else {
+    dom.completeHeadline.textContent = 'Score Complete';
+    dom.completeStats.classList.add('hidden');
+    dom.completeBreakdown.classList.add('hidden');
+  }
+
+  // Configure big "Next Song in Group" button
+  state.nextInGroup = library.getNextScoreInGroup(state.activeSongId);
+  const actionsWrap = dom.completeReplayBtn.parentElement;
+  if (state.nextInGroup) {
+    dom.completeNextBtn.classList.remove('hidden');
+    actionsWrap.classList.remove('single-col');
+    dom.completeNextMain.textContent = state.nextInGroup.item.title;
+    dom.completeNextSub.textContent = state.nextInGroup.wrapped
+      ? `First in ${state.nextInGroup.groupName}`
+      : `Next in ${state.nextInGroup.groupName}`;
+  } else {
+    dom.completeNextBtn.classList.add('hidden');
+    actionsWrap.classList.add('single-col');
+  }
+
+  dom.completeOverlay.classList.remove('hidden');
+}
+
 function resetPlaybackState(beat = null) {
+  hideCompletionCard();
   const targetBeat = beat !== null ? beat : getStartOriginBeat();
   state.playOriginBeat = targetBeat;
   state.currentBeat = targetBeat;
   state.lastBeat = targetBeat - 0.001;
-  state.combo = 0;
-  state.judgedIds.clear();
+  state.previewCombo = 0;
+  state.previewTriggeredIds.clear();
   state.lastPulseKey = null;
   state.lastCountInNum = null;
+  judge.reset();
+  mic.resetTriggers();
   renderer.resetFeedback();
-  setHud('idle', state.tapTestMode ? 'TAP ON BEAT' : 'READY', 0);
+
+  const idleText = state.micActive
+    ? 'PLAY PIANO'
+    : (state.tapTestMode ? 'TAP ON BEAT' : 'READY');
+  setHud('idle', idleText, 0);
   updateScrubberUI();
 }
 
-/**
- * Begin (or restart/loop) playback from `targetBeat` with a clean count-in
- * (e.g. 5-4-3-2-1). Notes before `targetBeat` are suppressed during count-in.
- */
-function startWithCountIn(targetBeat, { resetCombo = true } = {}) {
+function startWithCountIn(targetBeat, { resetStats = true } = {}) {
+  hideCompletionCard();
   const countIn = state.countInBeats;
   state.playOriginBeat = targetBeat;
   state.currentBeat = targetBeat - countIn;
   state.lastBeat = state.currentBeat - 0.001;
-  state.judgedIds.clear();
+  state.previewTriggeredIds.clear();
   state.lastPulseKey = null;
   state.lastCountInNum = null;
-  if (resetCombo) state.combo = 0;
+  if (resetStats) {
+    state.previewCombo = 0;
+    judge.reset();
+  } else {
+    // Looping preserves combo/stats while re-opening notes in the loop window
+    judge.judged.clear();
+    judge.lastHitBeatByMidi.clear();
+  }
+  mic.resetTriggers();
   renderer.resetFeedback();
   state.playing = true;
   updatePlayButton();
 
+  const comboDisplay = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
   if (countIn > 0) {
     state.lastCountInNum = countIn;
-    setHud('countin', String(countIn), state.combo);
+    setHud('countin', String(countIn), comboDisplay);
+    if (state.micActive) mic.suppressFor(80);
     synth.playCountInClick(countIn === 1);
   } else {
-    setHud('idle', state.tapTestMode ? 'TAP ON BEAT' : 'PLAYING', state.combo);
+    setHud('idle', state.micActive ? 'LISTENING' : 'PLAYING', comboDisplay);
   }
   updateScrubberUI();
 }
 
-/**
- * Return to start (↺ button or R key).
- * If currently playing, immediately restarts with the full count-in so you can
- * keep your hands on the piano; if paused, resets cleanly to the start beat.
- */
 function handleRestart() {
   if (!state.score) return;
   const origin = getStartOriginBeat();
   if (state.playing) {
     synth.ensureContext();
-    startWithCountIn(origin, { resetCombo: true });
+    startWithCountIn(origin, { resetStats: true });
   } else {
     resetPlaybackState(origin);
   }
+}
+
+/* ==========================================================================
+   Microphone Toggle & Calibration
+   ========================================================================== */
+
+function syncMicButtonUI() {
+  dom.micBtn.classList.toggle('active', state.micActive && !mic.calibrating);
+  dom.micBtn.classList.toggle('calibrating', state.micActive && mic.calibrating);
+  dom.micBtn.setAttribute('aria-pressed', state.micActive ? 'true' : 'false');
+
+  if (!state.micActive) {
+    dom.micBtnLabel.textContent = 'Mic';
+    dom.micMonitorText.textContent = 'Mic off — tap Mic pill to listen';
+    dom.micMonitorNote.textContent = '—';
+    dom.micMeterFill.style.width = '0%';
+  } else if (mic.calibrating) {
+    dom.micBtnLabel.textContent = 'Calib…';
+    dom.micMonitorText.textContent = 'Calibrating quiet room noise…';
+  } else {
+    dom.micBtnLabel.textContent = 'Live';
+  }
+}
+
+async function toggleMic() {
+  if (state.micActive) {
+    mic.stop();
+    state.micActive = false;
+    // Restore user's guide piano sound preference if we auto-muted it
+    if (state.guideAudioBeforeMic !== null) {
+      synth.enabled = state.guideAudioBeforeMic;
+      dom.optGuideAudio.checked = synth.enabled;
+      state.guideAudioBeforeMic = null;
+    }
+    syncMicButtonUI();
+    resetPlaybackState();
+    showToast('Mic off · Preview mode');
+    return;
+  }
+
+  try {
+    const sharedCtx = synth.ensureContext();
+    await mic.start(sharedCtx);
+    state.micActive = true;
+
+    // Disable Tap Test if it was active
+    if (state.tapTestMode) {
+      state.tapTestMode = false;
+      dom.optTapTest.checked = false;
+      dom.tapTestBadge.classList.add('hidden');
+    }
+
+    // Auto-mute Guide Piano Sound to prevent speaker->mic feedback loop
+    if (synth.enabled) {
+      state.guideAudioBeforeMic = true;
+      synth.enabled = false;
+      dom.optGuideAudio.checked = false;
+    } else {
+      state.guideAudioBeforeMic = false;
+    }
+
+    syncMicButtonUI();
+    showToast('Calibrating room noise… stay quiet for 1 sec');
+
+    mic.startCalibration(850, () => {
+      syncMicButtonUI();
+      showToast('Mic ready · Guide piano muted (play your upright!)');
+      if (!state.playing) setHud('idle', 'PLAY PIANO', 0);
+    });
+    syncMicButtonUI();
+  } catch (err) {
+    console.error('Mic error:', err);
+    state.micActive = false;
+    syncMicButtonUI();
+    showToast(err.message || 'Could not access microphone');
+  }
+}
+
+function triggerManualCalibration() {
+  if (!state.micActive) {
+    toggleMic();
+    return;
+  }
+  mic.startCalibration(850, () => {
+    syncMicButtonUI();
+    showToast('Room noise calibrated');
+  });
+  syncMicButtonUI();
+  showToast('Calibrating room noise…');
 }
 
 /* ==========================================================================
@@ -220,6 +398,8 @@ function updateSongHeader() {
   if (meta.artist) parts.push(meta.artist);
   parts.push(`Key ${meta.key}`);
   parts.push(state.score.measures[0]?.timeSig.text || '4/4');
+  if (state.handMode === 'rh') parts.push('RH Only');
+  if (state.handMode === 'lh') parts.push('LH Only');
   dom.songMeta.textContent = parts.join(' · ');
   updateTempoUI();
 }
@@ -235,12 +415,28 @@ function updateTempoUI() {
 }
 
 function syncSegmentedButtons() {
+  dom.handModeGroup.querySelectorAll('.seg-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.hand === state.handMode);
+  });
   dom.countInGroup.querySelectorAll('.seg-btn').forEach(btn => {
     btn.classList.toggle('active', Number(btn.dataset.countin) === state.countInBeats);
   });
   dom.scoreSizeGroup.querySelectorAll('.seg-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.size === renderer.scoreSize);
   });
+  dom.strictnessGroup.querySelectorAll('.seg-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.strict === judge.strictness);
+  });
+}
+
+function syncMicSettingsUI() {
+  const sensPct = Math.round(mic.sensitivity01 * 100);
+  dom.micSensSlider.value = String(sensPct);
+  dom.micSensVal.textContent = `${sensPct}%`;
+
+  const off = Math.round(judge.offsetMs);
+  dom.micOffsetSlider.value = String(off);
+  dom.micOffsetVal.textContent = `${off >= 0 ? '+' : ''}${off} ms`;
 }
 
 function updatePlayButton() {
@@ -298,9 +494,10 @@ function formatSec(sec) {
 function updateScrubberUI() {
   if (!state.score) return;
   const totalB = Math.max(0.001, state.score.totalBeats);
-  // During count-in, clamp visual scrubber readout to the target origin beat
-  const displayBeat = Math.max(state.playOriginBeat, state.currentBeat);
-  const clampedB = Math.max(0, Math.min(totalB, state.currentBeat < state.playOriginBeat ? state.playOriginBeat : displayBeat));
+  const clampedB = Math.max(
+    0,
+    Math.min(totalB, state.currentBeat < state.playOriginBeat ? state.playOriginBeat : state.currentBeat)
+  );
   const pct = (clampedB / totalB) * 100;
 
   dom.scrubberFill.style.width = `${pct}%`;
@@ -317,23 +514,23 @@ function updateScrubberUI() {
 }
 
 /* ==========================================================================
-   Playback, Count-In, Auto-Preview Ripples & Tap Rhythm Test Engine
+   Playback, Count-In, Live Mic Judge, Auto-Preview & Tap Test Engine
    ========================================================================== */
 
 function togglePlay() {
   if (!state.score) return;
   synth.ensureContext();
+  hideCompletionCard();
+
   if (!state.playing) {
     const startOrigin = getStartOriginBeat();
     const endLimit = state.loopRange ? state.loopRange.endBeat : state.score.totalBeats;
 
-    // Trigger full count-in when starting from beginning, loop start, or after end of song
     if (state.currentBeat >= endLimit - 0.05 || Math.abs(state.currentBeat - startOrigin) < 0.05) {
-      startWithCountIn(startOrigin, { resetCombo: true });
+      startWithCountIn(startOrigin, { resetStats: true });
       return;
     }
 
-    // Resuming from a scrubbed mid-song position
     state.playing = true;
     updatePlayButton();
   } else {
@@ -344,21 +541,22 @@ function togglePlay() {
 
 function handleUserTapTest(nowSec) {
   if (!state.score || !state.playing) return;
-  if (state.currentBeat < state.playOriginBeat - 0.25) return; // Still counting in
+  if (state.currentBeat < state.playOriginBeat - 0.25) return;
 
   const activeM = state.score.getMeasureAtBeat(Math.max(0, state.currentBeat));
   const bpm = (activeM?.bpm || 80) * state.tempoScale;
   const beatPerSec = bpm / 60;
 
-  const perfectBeats = 0.115 * beatPerSec;
-  const goodBeats = 0.230 * beatPerSec;
+  const perfectBeats = 0.135 * beatPerSec;
+  const goodBeats = 0.255 * beatPerSec;
 
   let bestDelta = Infinity;
   let targetBeat = null;
 
   for (const n of state.score.attackNotes) {
     if (n.startBeat < state.playOriginBeat - 1e-4) continue;
-    if (state.judgedIds.has(n.id)) continue;
+    if (!judge.isNoteActiveForHand(n)) continue;
+    if (judge.judged.has(n.id)) continue;
     const delta = Math.abs(n.startBeat - state.currentBeat);
     if (delta <= goodBeats && delta < bestDelta) {
       bestDelta = delta;
@@ -369,19 +567,21 @@ function handleUserTapTest(nowSec) {
   if (targetBeat === null) return;
 
   const chordNotes = state.score.attackNotes.filter(
-    n => n.startBeat >= state.playOriginBeat - 1e-4 && !state.judgedIds.has(n.id) && Math.abs(n.startBeat - targetBeat) <= 0.04
+    n => n.startBeat >= state.playOriginBeat - 1e-4
+      && judge.isNoteActiveForHand(n)
+      && !judge.judged.has(n.id)
+      && Math.abs(n.startBeat - targetBeat) <= 0.04
   );
-  const isPerfect = bestDelta <= perfectBeats;
+  const quality = bestDelta <= perfectBeats ? 'perfect' : 'good';
 
   for (const n of chordNotes) {
-    state.judgedIds.add(n.id);
-    renderer.triggerHit(n, nowSec, isPerfect ? 'perfect' : 'good');
+    judge.recordManualOutcome(n, quality);
+    renderer.triggerHit(n, nowSec, quality);
     const holdSec = Math.max(0.18, (n.holdDurBeats * 60) / bpm);
     synth.playNote(n.midi, holdSec, 0.72);
   }
   synth.playHitTick();
-  state.combo++;
-  setHud(isPerfect ? 'perfect' : 'good', isPerfect ? 'PERFECT' : 'GOOD', state.combo);
+  setHud(quality, quality === 'perfect' ? 'PERFECT' : 'GOOD', judge.combo);
 }
 
 let lastFrameTs = performance.now();
@@ -390,6 +590,26 @@ function animationLoop(ts) {
   const dt = Math.min(0.05, (ts - lastFrameTs) / 1000);
   lastFrameTs = ts;
   const nowSec = ts / 1000;
+  const nowMs = performance.now();
+
+  // Sample microphone every frame when active (also updates Settings live monitor when popover is open)
+  if (state.micActive) {
+    const popoverOpen = !dom.settingsPopover.classList.contains('hidden');
+    const telemetry = mic.sample(nowMs, { updateMonitor: popoverOpen });
+    if (popoverOpen) {
+      dom.micMeterFill.style.width = `${Math.round(telemetry.level01 * 100)}%`;
+      if (telemetry.calibrating) {
+        dom.micMonitorText.textContent = 'Calibrating quiet room noise…';
+        dom.micMonitorNote.textContent = '…';
+      } else if (telemetry.monitorNote) {
+        dom.micMonitorText.textContent = 'Listening · Piano heard';
+        dom.micMonitorNote.textContent = telemetry.monitorNote.name;
+      } else {
+        dom.micMonitorText.textContent = 'Listening · Play any key to test';
+        dom.micMonitorNote.textContent = '—';
+      }
+    }
+  }
 
   if (state.score && state.playing) {
     const tempoMeasureBeat = Math.max(0, Math.max(state.currentBeat, state.playOriginBeat));
@@ -403,79 +623,129 @@ function animationLoop(ts) {
     const inCountIn = state.currentBeat < state.playOriginBeat;
 
     if (inCountIn) {
-      // Update 5-4-3-2-1 countdown HUD + gentle woodblock click on every integer beat
       const remaining = Math.min(state.countInBeats, Math.ceil(state.playOriginBeat - state.currentBeat));
       if (remaining >= 1 && remaining !== state.lastCountInNum) {
         state.lastCountInNum = remaining;
-        setHud('countin', String(remaining), state.combo);
+        const comboVal = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
+        setHud('countin', String(remaining), comboVal);
+        if (state.micActive) mic.suppressFor(80);
         synth.playCountInClick(remaining === 1);
       }
     } else {
-      // Clear count-in label cleanly on first active beat if no note has fired yet
       if (state.lastCountInNum !== null) {
         state.lastCountInNum = null;
         if (dom.hudJudge.dataset.state === 'countin') {
-          setHud('idle', state.tapTestMode ? 'TAP ON BEAT' : 'PLAYING', state.combo);
+          const comboVal = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
+          setHud('idle', state.micActive ? 'LISTENING' : (state.tapTestMode ? 'TAP ON BEAT' : 'PLAYING'), comboVal);
         }
       }
 
-      // Regular metronome pulses during active playback
+      // Metronome clicks during playback (shielded from mic self-triggering)
       if (synth.metronomeEnabled && m) {
         const pulseUnit = m.timeSig.pulseBeats || 1;
         const localPulse = Math.floor((state.currentBeat - m.startBeat + 1e-4) / pulseUnit);
         const key = `${m.index}:${localPulse}`;
         if (key !== state.lastPulseKey) {
           state.lastPulseKey = key;
+          if (state.micActive) mic.suppressFor(75);
           synth.playMetronomeClick(localPulse === 0);
         }
       }
 
-      if (!state.tapTestMode) {
-        // Auto-Preview Mode: trigger crisp 波紋 + gentle piano guide right on the judgment line
+      if (state.micActive) {
+        // === LIVE ACOUSTIC PIANO MICROPHONE JUDGMENT ===
+        const { hits, misses } = judge.evaluateMicFrame({
+          score: state.score,
+          currentBeat: state.currentBeat,
+          playOriginBeat: state.playOriginBeat,
+          effectiveBpm,
+          checkPitchFn: (midi, opts) => mic.checkTargetPitch(midi, opts, nowMs),
+          onPitchMatched: (midi) => mic.notifyMidiMatched(midi, nowMs),
+        });
+
+        if (hits.length > 0) {
+          let bestQuality = 'good';
+          for (const h of hits) {
+            renderer.triggerHit(h.note, nowSec, h.quality);
+            if (h.quality === 'perfect') bestQuality = 'perfect';
+          }
+          setHud(bestQuality, bestQuality === 'perfect' ? 'PERFECT' : 'GOOD', judge.combo);
+        }
+
+        if (misses.length > 0) {
+          for (const note of misses) {
+            renderer.triggerMiss(note, nowSec);
+          }
+          if (hits.length === 0) {
+            setHud('miss', 'MISS', 0);
+          }
+        }
+      } else if (state.tapTestMode) {
+        // === TAP RHYTHM TEST MODE ===
+        const missLagBeats = (0.26 * effectiveBpm) / 60;
+        let missedAny = false;
+        for (const n of state.score.attackNotes) {
+          if (n.startBeat < state.playOriginBeat - 1e-4) continue;
+          if (!judge.isNoteActiveForHand(n)) continue;
+          if (!judge.judged.has(n.id) && state.currentBeat > n.startBeat + missLagBeats) {
+            if (n.grace) {
+              judge.judged.set(n.id, 'skipped');
+            } else {
+              judge.recordManualOutcome(n, 'miss');
+              renderer.triggerMiss(n, nowSec);
+              missedAny = true;
+            }
+          }
+        }
+        if (missedAny) {
+          setHud('miss', 'MISS', 0);
+        }
+      } else {
+        // === AUTO-PREVIEW MODE (Gentle Guide Piano + Crisp 波紋) ===
         let chordHitThisFrame = false;
         for (const n of state.score.attackNotes) {
           if (n.startBeat < state.playOriginBeat - 1e-4) continue;
           const crossed = (state.lastBeat < state.playOriginBeat && n.startBeat >= state.playOriginBeat && n.startBeat <= state.currentBeat)
             || (n.startBeat > state.lastBeat && n.startBeat <= state.currentBeat);
-          if (crossed && !state.judgedIds.has(n.id)) {
-            state.judgedIds.add(n.id);
-            renderer.triggerHit(n, nowSec, 'perfect');
+          if (crossed && !state.previewTriggeredIds.has(n.id)) {
+            state.previewTriggeredIds.add(n.id);
+            const isActiveHand = state.handMode === 'both' || n.hand === state.handMode;
             const holdSec = Math.max(0.2, (n.holdDurBeats * 60) / effectiveBpm);
-            synth.playNote(n.midi, holdSec, n.hand === 'rh' ? 0.74 : 0.56);
-            chordHitThisFrame = true;
+            const vel = isActiveHand ? (n.hand === 'rh' ? 0.74 : 0.56) : 0.24;
+            synth.playNote(n.midi, holdSec, vel);
+            if (isActiveHand) {
+              renderer.triggerHit(n, nowSec, 'perfect');
+              chordHitThisFrame = true;
+            }
           }
         }
         if (chordHitThisFrame) {
-          state.combo++;
-          setHud('perfect', 'PERFECT', state.combo);
-        }
-      } else {
-        // Tap Rhythm Test Mode: mark notes missed once they pass 240ms past the judgment line
-        const missLagBeats = (0.24 * effectiveBpm) / 60;
-        let missedAny = false;
-        for (const n of state.score.attackNotes) {
-          if (n.startBeat < state.playOriginBeat - 1e-4) continue;
-          if (!state.judgedIds.has(n.id) && state.currentBeat > n.startBeat + missLagBeats) {
-            state.judgedIds.add(n.id);
-            renderer.triggerMiss(n, nowSec);
-            missedAny = true;
-          }
-        }
-        if (missedAny) {
-          state.combo = 0;
-          setHud('miss', 'MISS', 0);
+          state.previewCombo++;
+          setHud('perfect', 'PERFECT', state.previewCombo);
         }
       }
     }
 
-    // Handle A–B loop wrap-around (with full count-in!) or end-of-song boundary
+    // Handle A–B loop wrap-around (with full count-in!) or end-of-song completion card
     if (state.loopRange && state.currentBeat >= state.loopRange.endBeat) {
-      startWithCountIn(state.loopRange.startBeat, { resetCombo: false });
-    } else if (!state.loopRange && state.currentBeat >= state.score.totalBeats + 0.5) {
+      startWithCountIn(state.loopRange.startBeat, { resetStats: false });
+    } else if (!state.loopRange && state.currentBeat >= state.score.totalBeats + 0.65) {
+      // Flush any trailing unjudged notes at the very end as misses in Mic/Tap modes
+      if (state.micActive || state.tapTestMode) {
+        for (const n of state.score.attackNotes) {
+          if (n.startBeat < state.playOriginBeat - 1e-4 || n.grace) continue;
+          if (!judge.isNoteActiveForHand(n)) continue;
+          if (!judge.judged.has(n.id)) {
+            judge.recordManualOutcome(n, 'miss');
+            renderer.triggerMiss(n, nowSec);
+          }
+        }
+      }
       state.currentBeat = state.score.totalBeats;
       state.playing = false;
       updatePlayButton();
-      setHud('idle', 'COMPLETE', state.combo);
+      setHud('idle', 'COMPLETE', (state.micActive || state.tapTestMode) ? judge.maxCombo : state.previewCombo);
+      showCompletionCard();
     }
 
     updateScrubberUI();
@@ -485,13 +755,14 @@ function animationLoop(ts) {
     loopRange: state.loopRange,
     countInBeats: state.countInBeats,
     playOriginBeat: state.playOriginBeat,
+    handMode: state.handMode,
   });
 
   requestAnimationFrame(animationLoop);
 }
 
 /* ==========================================================================
-   Slide-Over Grouped Scores Library UI (with Sort, Filter & Reordering)
+   Slide-Over Grouped Scores Library UI (Sort, Filter & Reordering)
    ========================================================================== */
 
 function openDrawer() {
@@ -519,6 +790,8 @@ function openSettings() {
   dom.backdrop.classList.remove('hidden');
   updateTempoUI();
   syncSegmentedButtons();
+  syncMicSettingsUI();
+  syncMicButtonUI();
   renderFingerSwatches();
 }
 
@@ -685,7 +958,6 @@ function buildGroupElement(title, items, { isFavorites, collapsed, allGroups, gr
       const card = document.createElement('div');
       card.className = `song-card${isActive ? ' active' : ''}`;
 
-      // Drag-and-drop score reordering (works within and across groups)
       if (!isFavorites) {
         card.draggable = true;
         card.addEventListener('dragstart', (e) => {
@@ -756,7 +1028,6 @@ function buildGroupElement(title, items, { isFavorites, collapsed, allGroups, gr
       card.appendChild(moreBtn);
       block.appendChild(card);
 
-      // Expanded inline organizer bar (Move Up/Down, Change Group, Export, Delete)
       if (!isFavorites && state.expandedToolId === item.id) {
         const tools = document.createElement('div');
         tools.className = 'song-card-tools';
@@ -930,12 +1201,27 @@ function bindEvents() {
     closeSettings();
   });
 
+  dom.micBtn.addEventListener('click', toggleMic);
   dom.playBtn.addEventListener('click', togglePlay);
   dom.restartBtn.addEventListener('click', handleRestart);
 
   dom.tempoPillBtn.addEventListener('click', () => {
     if (dom.settingsPopover.classList.contains('hidden')) openSettings();
     else closeSettings();
+  });
+
+  // Completion card actions (Big Replay & Next Song in Group)
+  dom.closeCompleteBtn.addEventListener('click', hideCompletionCard);
+  dom.completeReplayBtn.addEventListener('click', () => {
+    synth.ensureContext();
+    startWithCountIn(getStartOriginBeat(), { resetStats: true });
+  });
+  dom.completeNextBtn.addEventListener('click', async () => {
+    if (!state.nextInGroup) return;
+    const nextItem = state.nextInGroup.item;
+    hideCompletionCard();
+    await openScore(nextItem.id);
+    showToast(`Loaded "${nextItem.title}"`);
   });
 
   // Search, Filter Chips & Sort inside Drawer
@@ -1001,6 +1287,18 @@ function bindEvents() {
     updateScrubberUI();
   });
 
+  dom.handModeGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.handMode = btn.dataset.hand;
+    judge.configure({ handMode: state.handMode });
+    library.updatePrefs({ handMode: state.handMode });
+    syncSegmentedButtons();
+    updateSongHeader();
+    const labels = { both: 'Both hands active', rh: 'Right hand only', lh: 'Left hand only' };
+    showToast(labels[state.handMode]);
+  });
+
   dom.countInGroup.addEventListener('click', (e) => {
     const btn = e.target.closest('.seg-btn');
     if (!btn) return;
@@ -1015,6 +1313,37 @@ function bindEvents() {
     if (!btn) return;
     renderer.scoreSize = btn.dataset.size;
     library.updatePrefs({ scoreSize: renderer.scoreSize });
+    syncSegmentedButtons();
+  });
+
+  // Microphone settings
+  dom.micCalibrateBtn.addEventListener('click', triggerManualCalibration);
+
+  dom.micSensSlider.addEventListener('input', () => {
+    const level01 = Number(dom.micSensSlider.value) / 100;
+    mic.setSensitivity(level01);
+    library.updatePrefs({ micSensitivity: level01 });
+    syncMicSettingsUI();
+  });
+
+  dom.micOffsetSlider.addEventListener('input', () => {
+    const off = Number(dom.micOffsetSlider.value);
+    judge.configure({ offsetMs: off });
+    library.updatePrefs({ micOffsetMs: off });
+    syncMicSettingsUI();
+  });
+
+  dom.micOffsetResetBtn.addEventListener('click', () => {
+    judge.configure({ offsetMs: 40 });
+    library.updatePrefs({ micOffsetMs: 40 });
+    syncMicSettingsUI();
+  });
+
+  dom.strictnessGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    judge.configure({ strictness: btn.dataset.strict });
+    library.updatePrefs({ micStrictness: btn.dataset.strict });
     syncSegmentedButtons();
   });
 
@@ -1035,7 +1364,7 @@ function bindEvents() {
     };
     syncLoopIndicators();
     if (state.playing) {
-      startWithCountIn(mStart.startBeat, { resetCombo: true });
+      startWithCountIn(mStart.startBeat, { resetStats: true });
     } else {
       resetPlaybackState(mStart.startBeat);
     }
@@ -1051,7 +1380,11 @@ function bindEvents() {
 
   dom.optGuideAudio.addEventListener('change', () => {
     synth.enabled = dom.optGuideAudio.checked;
-    library.updatePrefs({ guideAudio: synth.enabled });
+    if (state.micActive && synth.enabled) {
+      showToast('Tip: Use headphones so the mic only hears your piano');
+    } else {
+      library.updatePrefs({ guideAudio: synth.enabled });
+    }
   });
 
   dom.optMetronome.addEventListener('change', () => {
@@ -1096,13 +1429,16 @@ function bindEvents() {
   let scrubbing = false;
   const scrubToClientX = (clientX) => {
     if (!state.score) return;
+    hideCompletionCard();
     const rect = dom.scrubberTrack.getBoundingClientRect();
     const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const beat = frac * state.score.totalBeats;
     state.playOriginBeat = beat;
     state.currentBeat = beat;
     state.lastBeat = beat - 0.001;
-    state.judgedIds.clear();
+    state.previewTriggeredIds.clear();
+    judge.reset();
+    mic.resetTriggers();
     renderer.resetFeedback();
     updateScrubberUI();
   };
@@ -1128,6 +1464,7 @@ function bindEvents() {
       handleUserTapTest(performance.now() / 1000);
       return;
     }
+    hideCompletionCard();
     draggingCanvas = true;
     dragStartX = e.clientX;
     dragStartBeat = Math.max(0, state.currentBeat);
@@ -1142,7 +1479,9 @@ function bindEvents() {
     state.playOriginBeat = nextBeat;
     state.currentBeat = nextBeat;
     state.lastBeat = nextBeat - 0.001;
-    state.judgedIds.clear();
+    state.previewTriggeredIds.clear();
+    judge.reset();
+    mic.resetTriggers();
     renderer.resetFeedback();
     updateScrubberUI();
   });
@@ -1164,16 +1503,21 @@ function bindEvents() {
       }
     } else if (e.key === 'r' || e.key === 'R') {
       handleRestart();
+    } else if (e.key === 'm' || e.key === 'M') {
+      toggleMic();
     } else if (e.key === 'Escape') {
       closeDrawer();
       closeSettings();
+      hideCompletionCard();
     } else if (e.key === 'ArrowRight' && state.score) {
+      hideCompletionCard();
       const next = Math.min(state.score.totalBeats, Math.max(0, state.currentBeat) + 1);
       state.playOriginBeat = next;
       state.currentBeat = next;
       state.lastBeat = next - 0.001;
       updateScrubberUI();
     } else if (e.key === 'ArrowLeft' && state.score) {
+      hideCompletionCard();
       const next = Math.max(0, state.currentBeat - 1);
       state.playOriginBeat = next;
       state.currentBeat = next;
@@ -1215,9 +1559,17 @@ function bindEvents() {
       showToast(`Import failed: ${err.message}`);
     }
   });
+
+  // Clean up mic stream on page hide (prevents stuck iPad audioSession)
+  window.addEventListener('pagehide', () => {
+    if (state.micActive) mic.stop();
+  });
 }
 
 function setTapTestMode(enabled) {
+  if (enabled && state.micActive) {
+    toggleMic();
+  }
   state.tapTestMode = enabled;
   dom.tapTestBadge.classList.toggle('hidden', !enabled);
   resetPlaybackState();
@@ -1237,10 +1589,19 @@ async function boot() {
   renderer.showSustainBars = prefs.showSustainBars;
   renderer.colorByFinger = prefs.colorByFinger;
   renderer.scoreSize = prefs.scoreSize || 'compact';
+
   synth.enabled = prefs.guideAudio;
   synth.metronomeEnabled = prefs.metronome;
   state.tempoScale = prefs.tempoScale || 1.0;
   state.countInBeats = prefs.countInBeats ?? 5;
+  state.handMode = prefs.handMode || 'both';
+
+  mic.setSensitivity(prefs.micSensitivity ?? 0.65);
+  judge.configure({
+    handMode: state.handMode,
+    offsetMs: prefs.micOffsetMs ?? 40,
+    strictness: prefs.micStrictness || 'easy',
+  });
 
   dom.optGuideAudio.checked = synth.enabled;
   dom.optMetronome.checked = synth.metronomeEnabled;
@@ -1248,6 +1609,8 @@ async function boot() {
   dom.optSustainBars.checked = renderer.showSustainBars;
   dom.optColorByFinger.checked = renderer.colorByFinger;
   syncSegmentedButtons();
+  syncMicSettingsUI();
+  syncMicButtonUI();
 
   bindEvents();
   const items = await library.init();

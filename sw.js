@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nanaka-piano-v3';
+const CACHE_NAME = 'nanaka-piano-v4';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,9 @@ const CORE_ASSETS = [
   './js/renderer.js',
   './js/library.js',
   './js/synth.js',
+  './js/dsp.js',
+  './js/micEngine.js',
+  './js/rhythmJudge.js',
   './songs/index.json',
   './songs/morning-prelude.json',
   './songs/hanon-finger-warmup.json',
