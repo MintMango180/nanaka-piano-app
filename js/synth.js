@@ -102,6 +102,31 @@ export class PianoSynth {
   }
 
   /**
+   * Soft wood-block click specifically for count-in preparation (5-4-3-2-1).
+   */
+  playCountInClick(isFinalCount = false) {
+    if (!this.enabled && !this.metronomeEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(isFinalCount ? 1120 : 820, now);
+    osc.frequency.exponentialRampToValueAtTime(isFinalCount ? 560 : 420, now + 0.032);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(isFinalCount ? 0.24 : 0.16, now + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.042);
+
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.048);
+  }
+
+  /**
    * Subtle tactile click sound for hit feedback (optional polish).
    */
   playHitTick() {

@@ -49,7 +49,8 @@ export class ScoreRenderer {
     this.showFingerDigits = true;
     this.showSustainBars = true;
     this.colorByFinger = true;
-    this.lookaheadBeats = 5.5;
+    this.scoreSize = 'compact'; // 'compact' | 'medium' | 'large'
+    this.lookaheadBeats = 7.5;
 
     // Active ripples & note judgment states
     this.ripples = [];
@@ -117,7 +118,8 @@ export class ScoreRenderer {
    * Render one frame of the scrolling score.
    */
   render(score, currentBeat, nowSec, dt, options = {}) {
-    const { loopRange = null, countInBeats = 0 } = options;
+    const { loopRange = null, countInBeats = 0, playOriginBeat = 0 } = options;
+    this._activePlayOriginBeat = playOriginBeat;
     const canvas = this.canvas;
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -147,38 +149,51 @@ export class ScoreRenderer {
     }
 
     // Active measure at playhead determines fixed left-side clef, key sig, and time sig
-    const activeMeasure = score.getMeasureAtBeat(Math.max(0, currentBeat)) || score.measures[0];
+    const activeMeasure = score.getMeasureAtBeat(Math.max(0, Math.max(currentBeat, playOriginBeat))) || score.measures[0];
 
-    // === Extra-large vertical layout (zero keyboard strip!) ===
+    // === Proportionally-centered grand staff layout (works cleanly in landscape & portrait) ===
+    const SIZE_PRESETS = {
+      compact: { maxSpacing: 17.5, minSpacing: 11.5, hDiv: 25, wDiv: 56, lookaheadWide: 7.5, lookaheadNarrow: 5.0 },
+      medium:  { maxSpacing: 21.5, minSpacing: 13.0, hDiv: 21, wDiv: 48, lookaheadWide: 6.2, lookaheadNarrow: 4.5 },
+      large:   { maxSpacing: 26.0, minSpacing: 14.5, hDiv: 18, wDiv: 42, lookaheadWide: 5.2, lookaheadNarrow: 3.8 },
+    };
+    const preset = SIZE_PRESETS[this.scoreSize] || SIZE_PRESETS.compact;
+
     const topPad = 14;
     const bottomPad = 16;
     const usableH = H - topPad - bottomPad;
-    const spacing = Math.max(15, Math.min(28, usableH * 0.068));
+    const spacing = Math.max(
+      preset.minSpacing,
+      Math.min(preset.maxSpacing, usableH / preset.hDiv, W / preset.wDiv)
+    );
 
-    // Grand staff centers with generous middle space for C4 & finger digits
-    const trebleMidY = topPad + usableH * 0.285;
-    const bassMidY = topPad + usableH * 0.715;
+    // Always tie treble/bass separation to staff spacing & center vertically on screen
+    // (10.4 staff spaces center-to-center = 6.4 clear spaces between E4 and A3 for C4, stems, dynamics)
+    const centerY = topPad + usableH * 0.5;
+    const staffHalfGap = spacing * 5.2;
+    const trebleMidY = centerY - staffHalfGap;
+    const bassMidY = centerY + staffHalfGap;
     const trebleTop = trebleMidY - 2 * spacing;
     const trebleBottom = trebleMidY + 2 * spacing;
     const bassTop = bassMidY - 2 * spacing;
     const bassBottom = bassMidY + 2 * spacing;
 
-    const leftX = Math.max(20, Math.min(36, W * 0.03));
-    const rightX = W - Math.max(18, Math.min(30, W * 0.025));
+    const leftX = Math.max(18, Math.min(34, W * 0.028));
+    const rightX = W - Math.max(16, Math.min(28, W * 0.024));
 
     // Calculate fixed left header width dynamically from key signature count
     const keyCount = activeMeasure.key.count;
-    const clefWidth = Math.max(40, spacing * 2.1);
-    const keySigWidth = keyCount > 0 ? keyCount * (spacing * 0.62) + 10 : 6;
-    const timeSigWidth = Math.max(28, spacing * 1.35);
+    const clefWidth = Math.max(32, spacing * 2.15);
+    const keySigWidth = keyCount > 0 ? keyCount * (spacing * 0.62) + 8 : 6;
+    const timeSigWidth = Math.max(24, spacing * 1.35);
     const headerEndX = leftX + clefWidth + keySigWidth + timeSigWidth + 10;
 
     // Fixed judgment line (判定ライン) positioned cleanly right of the header
-    const judgeX = Math.max(headerEndX + 26, Math.min(W * 0.27, headerEndX + 70));
+    const judgeX = Math.max(headerEndX + 24, Math.min(W * 0.25, headerEndX + 64));
     const clipLeft = headerEndX + 4;
 
-    // Generous lookahead scaled for tablet widths
-    const lookahead = W < 640 ? 4.0 : this.lookaheadBeats;
+    // Wider sight-reading lookahead scaled to viewport width & score size
+    const lookahead = W < 640 ? preset.lookaheadNarrow : preset.lookaheadWide;
     const pxPerBeat = (rightX - judgeX) / lookahead;
 
     this.metrics = {
@@ -745,13 +760,32 @@ export class ScoreRenderer {
 
     ctx.restore(); // end scrolling clip
 
-    // === Count-in Indicator (when currentBeat < 0) ===
-    if (countInBeats > 0 && currentBeat < 0) {
-      const remaining = Math.ceil(-currentBeat);
-      ctx.fillStyle = hexToRgba(THEME.ink, 0.72);
-      ctx.font = `700 ${Math.max(26, Math.round(spacing * 1.6))}px Georgia, serif`;
+    // === Universal Count-in Badge (works for start, restart, and A–B loop count-ins) ===
+    if (countInBeats > 0 && currentBeat < playOriginBeat - 0.01) {
+      const remaining = Math.min(countInBeats, Math.ceil(playOriginBeat - currentBeat));
+      const frac = (playOriginBeat - currentBeat) % 1; // 1.0 -> 0.0 within each count beat
+      const pulse = frac > 0.72 ? 1 + ((frac - 0.72) / 0.28) * 0.12 : 1;
+      const badgeY = (trebleBottom + bassTop) / 2;
+      const badgeR = Math.max(18, Math.round(spacing * 1.15));
+
+      ctx.save();
+      ctx.translate(judgeX, badgeY);
+      ctx.scale(pulse, pulse);
+
+      ctx.fillStyle = 'rgba(250, 249, 246, 0.94)';
+      ctx.beginPath();
+      ctx.arc(0, 0, badgeR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = THEME.ink;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.fillStyle = THEME.ink;
+      ctx.font = `700 ${Math.max(19, Math.round(spacing * 1.25))}px Georgia, serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(String(remaining), judgeX, (trebleBottom + bassTop) / 2 + 10);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(remaining), 0, 1);
+      ctx.restore();
     }
 
     // === Crisp Double Concentric 波紋 (Ripples) on Judgment Line ===
@@ -780,6 +814,9 @@ export class ScoreRenderer {
 
   resolveDrawColor(note, currentBeat, nowSec) {
     const base = this.getNoteColor(note);
+    if (this._activePlayOriginBeat > 0 && note.startBeat < this._activePlayOriginBeat - 1e-4) {
+      return hexToRgba(base, 0.22);
+    }
     const st = this.noteStates.get(note.id);
     if (st) {
       if (st.state === 'miss') return THEME.missColor;
