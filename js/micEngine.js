@@ -1,21 +1,31 @@
 /**
- * Cross-tablet Web Audio Microphone Engine (Xiaomi Android Chrome + iPadOS Safari).
+ * Cross-tablet Low-Latency Web Audio Microphone Engine (Xiaomi Android Chrome + iPadOS Safari).
  *
- * Key fixes from real-device testing:
- * 1. Xiaomi Android Chrome startup reliability:
- *    - Single-call `{ ideal: false }` constraints (never burns transient user gesture on retry)
- *    - Dedicated mic AudioContext created cleanly with non-blocking timeout-guarded `resume()`
- *      so `await ctx.resume()` can NEVER hang `toggleMic()` forever
- *    - Hidden muted `<audio>` stream anchor so Android Chrome WebRTC always pumps audio frames
- * 2. iPad Safari zero-false-positive hardening:
- *    - Skips initial zero-filled CoreAudio/Android ADC warm-up frames before calibrating room floor
- *    - Calibrates BOTH broadband RMS AND per-bin room noise spectrum (`roomFloorBuf`)
- *    - Linear-power 2-frame EMA (`smoothFreqBuf`) + pre-strike `baselineFreqBuf` eliminates
- *      Rayleigh noise spikes and fake onset rises in silence
- *    - 2-consecutive-frame pitch confirmation + 190ms speaker-click suppression
+ * Key architecture:
+ * 1. Low latency for rhythm-game feel:
+ *    - 4096-sample main pitch FFT (~85ms window, half the lag of 8192)
+ *    - Separate 8192-sample time-only buffer for deep-bass Goertzel (zero FFT lag)
+ *    - 5.3ms fast time-domain hammer-attack timestamping (`eventAgeMs`) so timing scores
+ *      reflect the actual hammer impact instead of waiting for FFT + 2-frame confirmation
+ * 2. Zero false positives & zero early-sustain bleed:
+ *    - Warmup-safe calibration captures both broadband RMS and per-bin `roomFloorBuf`
+ *    - 4-frame (~65ms) short-window spectral flux ring buffer so notes struck way too early
+ *      and held cannot falsely trigger upcoming notes
+ *    - 2-consecutive-frame pitch confirmation
+ * 3. Xiaomi Android Chrome reliability:
+ *    - Dedicated mic AudioContext created synchronously in tap gesture + timeout-guarded resume
+ *    - Single-call `{ ideal: false }` constraints + hidden muted `<audio>` keep-alive
+ *    - Low-band (<1 kHz) piano strike detector for built-in 4-beat Latency Sync calibration
  */
 
-import { computeRms, evaluateTargetMidi, detectMonitorPitch } from './dsp.js?v=5';
+import {
+  computeRms,
+  computeLowBandRms,
+  evaluateTargetMidi,
+  detectMonitorPitch,
+} from './dsp.js?v=6';
+
+const SPEC_HIST_LEN = 4; // ~65ms history at 60fps for short-window spectral flux
 
 function raceTimeout(promise, ms, timeoutMessage = null) {
   let timer = null;
@@ -39,6 +49,7 @@ export class MicEngine {
     this.lpFilter = null;
     this.timeAnalyser = null;
     this.freqAnalyser = null;
+    this.bassAnalyser = null;
     this.silentGain = null;
 
     this.timeBuf = null;
@@ -46,7 +57,8 @@ export class MicEngine {
     this.rawFreqBuf = null;
     this.smoothPowerBuf = null;
     this.smoothFreqBuf = null;
-    this.baselineFreqBuf = null;
+    this.specHistory = [];
+    this.specHistIdx = 0;
     this.onsetDeltaBuf = null;
     this.roomFloorBuf = null;
 
@@ -59,11 +71,12 @@ export class MicEngine {
     this.calibrating = false;
     this.calibWarmupDeadlineMs = 0;
     this.calibStartedSampling = false;
+    this.calibDurationMs = 850;
     this.calibrationSamples = [];
     this.calibrationEndMs = 0;
     this.onCalibrationDone = null;
 
-    // Frame telemetry & onset state
+    // Frame telemetry & hammer attack timestamping
     this.lastSampleMs = 0;
     this.lastRms = 0;
     this.prevRms = 0;
@@ -75,8 +88,15 @@ export class MicEngine {
     this.monitorNote = null;
     this.monitorHoldUntilMs = 0;
 
+    // Sync calibration strike tracking (low-band <1kHz, immune to 3.4kHz clicks)
+    this.syncMode = false;
+    this.syncPendingAttackMs = 0;
+    this.syncLastReportedMs = 0;
+    this.latestSyncStrike = null;
+
     // 2-frame confirmation & per-MIDI debounce
-    this.candidateStreak = new Map(); // midi -> consecutive frame count
+    this.candidateStreak = new Map();       // midi -> consecutive frame count
+    this.candidateFirstSeenMs = new Map();  // midi -> timestamp of 1st confirmation frame
     this.lastMidiTriggerMs = new Map();
   }
 
@@ -96,31 +116,45 @@ export class MicEngine {
     this.sensitivity01 = Math.max(0, Math.min(1, Number(level01)));
   }
 
+  setSyncMode(enabled) {
+    this.syncMode = Boolean(enabled);
+    this.syncPendingAttackMs = 0;
+    this.syncLastReportedMs = 0;
+    this.latestSyncStrike = null;
+  }
+
+  consumeSyncStrike() {
+    const s = this.latestSyncStrike;
+    this.latestSyncStrike = null;
+    return s;
+  }
+
   /**
-   * Suppress mic triggers for 190ms after tablet speaker clicks (covers speaker
-   * output latency + the 8192-sample 170ms FFT buffer window).
+   * Brief mic suppression (used only for count-in clicks before beat 0).
    */
-  suppressFor(ms = 190) {
+  suppressFor(ms = 90) {
     this.suppressUntilMs = Math.max(this.suppressUntilMs, performance.now() + ms);
   }
 
   resetTriggers() {
     this.lastMidiTriggerMs.clear();
     this.candidateStreak.clear();
+    this.candidateFirstSeenMs.clear();
     this.lastAttackMs = 0;
     this.lastStrongAttackMs = 0;
     if (this.onsetDeltaBuf) this.onsetDeltaBuf.fill(0);
-    if (this.smoothFreqBuf && this.baselineFreqBuf && this.hasPrevSpectrum) {
-      this.baselineFreqBuf.set(this.smoothFreqBuf);
+    if (this.smoothFreqBuf && this.hasPrevSpectrum && this.specHistory.length > 0) {
+      for (const h of this.specHistory) h.set(this.smoothFreqBuf);
     }
   }
 
   notifyMidiMatched(midi, nowMs = performance.now()) {
     this.lastMidiTriggerMs.set(midi, nowMs);
     this.candidateStreak.delete(midi);
+    this.candidateFirstSeenMs.delete(midi);
   }
 
-  wasRecentlyTriggered(midi, nowMs = performance.now(), windowMs = 165) {
+  wasRecentlyTriggered(midi, nowMs = performance.now(), windowMs = 155) {
     const prev = this.lastMidiTriggerMs.get(midi);
     return prev !== undefined && (nowMs - prev) < windowMs;
   }
@@ -153,17 +187,15 @@ export class MicEngine {
         throw new Error('Web Audio API is not supported on this browser.');
       }
 
-      // Create dedicated mic AudioContext synchronously inside user tap gesture
-      // (avoids Android sample-rate / suspended conflict with pre-existing playback AudioContext)
-      const ctx = new AudioCtx();
+      // Dedicated mic AudioContext created synchronously inside the user tap gesture
+      const ctx = new AudioCtx({ latencyHint: 'interactive' });
       this.ctx = ctx;
       this.ownsContext = true;
       if (ctx.state === 'suspended') {
-        // Kick off resume synchronously during user gesture (do NOT await yet!)
         ctx.resume().catch(() => {});
       }
 
-      // Use `{ ideal: false }` so Android/Xiaomi stereo HALs never reject the first call
+      // Single-call `{ ideal: false }` constraints so Android/Xiaomi HALs never burn the user gesture
       let stream;
       try {
         stream = await raceTimeout(
@@ -191,12 +223,12 @@ export class MicEngine {
         throw err;
       }
 
-      // Non-blocking resume check (never hangs if mobile browser deferred gesture state!)
+      // Non-blocking resume check (never hangs if mobile browser deferred gesture state)
       if (ctx.state === 'suspended') {
         await raceTimeout(ctx.resume().catch(() => {}), 450);
       }
 
-      // Hidden muted <audio> element ensures Chromium/Xiaomi Android actively pumps WebRTC MediaStream frames
+      // Hidden muted <audio> anchor ensures Chromium/Xiaomi Android always pumps WebRTC audio frames
       try {
         const keepAlive = document.createElement('audio');
         keepAlive.muted = true;
@@ -221,13 +253,20 @@ export class MicEngine {
       this.lpFilter.frequency.value = 5800;
       this.lpFilter.Q.value = 0.707;
 
+      // Fast time-domain analyser for 5ms hammer attack transient detection
       this.timeAnalyser = ctx.createAnalyser();
-      this.timeAnalyser.fftSize = 4096;
+      this.timeAnalyser.fftSize = 2048;
       this.timeAnalyser.smoothingTimeConstant = 0.0;
 
+      // Low-latency 4096-sample FFT (~85ms window = half the lag of 8192)
       this.freqAnalyser = ctx.createAnalyser();
-      this.freqAnalyser.fftSize = 8192;
+      this.freqAnalyser.fftSize = 4096;
       this.freqAnalyser.smoothingTimeConstant = 0.0;
+
+      // Time-only 8192 buffer for deep-bass Goertzel (no FFT computed on this node)
+      this.bassAnalyser = ctx.createAnalyser();
+      this.bassAnalyser.fftSize = 8192;
+      this.bassAnalyser.smoothingTimeConstant = 0.0;
 
       this.silentGain = ctx.createGain();
       this.silentGain.gain.value = 0;
@@ -236,16 +275,18 @@ export class MicEngine {
       this.hpFilter.connect(this.lpFilter);
       this.lpFilter.connect(this.timeAnalyser);
       this.lpFilter.connect(this.freqAnalyser);
+      this.lpFilter.connect(this.bassAnalyser);
       this.lpFilter.connect(this.silentGain);
       this.silentGain.connect(ctx.destination);
 
       this.timeBuf = new Float32Array(this.timeAnalyser.fftSize);
-      this.bassTimeBuf = new Float32Array(this.freqAnalyser.fftSize);
+      this.bassTimeBuf = new Float32Array(this.bassAnalyser.fftSize);
       const bins = this.freqAnalyser.frequencyBinCount;
       this.rawFreqBuf = new Float32Array(bins);
       this.smoothPowerBuf = new Float32Array(bins);
       this.smoothFreqBuf = new Float32Array(bins).fill(-100);
-      this.baselineFreqBuf = new Float32Array(bins).fill(-100);
+      this.specHistory = Array.from({ length: SPEC_HIST_LEN }, () => new Float32Array(bins).fill(-100));
+      this.specHistIdx = 0;
       this.onsetDeltaBuf = new Float32Array(bins);
       this.roomFloorBuf = new Float32Array(bins).fill(-95);
 
@@ -265,9 +306,6 @@ export class MicEngine {
     }
   }
 
-  /**
-   * Ensure the mic AudioContext isn't suspended on a later user tap (e.g. pressing Play).
-   */
   resumeIfNeeded() {
     if (this.active && this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -278,6 +316,8 @@ export class MicEngine {
     this.active = false;
     this.starting = false;
     this.calibrating = false;
+    this.syncMode = false;
+    this.latestSyncStrike = null;
     this.monitorNote = null;
 
     try { this.source?.disconnect(); } catch {}
@@ -285,6 +325,7 @@ export class MicEngine {
     try { this.lpFilter?.disconnect(); } catch {}
     try { this.timeAnalyser?.disconnect(); } catch {}
     try { this.freqAnalyser?.disconnect(); } catch {}
+    try { this.bassAnalyser?.disconnect(); } catch {}
     try { this.silentGain?.disconnect(); } catch {}
 
     this.source = null;
@@ -292,6 +333,7 @@ export class MicEngine {
     this.lpFilter = null;
     this.timeAnalyser = null;
     this.freqAnalyser = null;
+    this.bassAnalyser = null;
     this.silentGain = null;
 
     if (this.audioKeepAlive) {
@@ -312,7 +354,7 @@ export class MicEngine {
       this.ctx = null;
     }
 
-    // iPadOS Safari workaround: kick audioSession out of play-and-record so speaker volume recovers
+    // iPadOS Safari workaround: restore playback audioSession so speaker volume recovers
     try {
       if (navigator.audioSession && 'type' in navigator.audioSession) {
         navigator.audioSession.type = 'playback';
@@ -323,11 +365,9 @@ export class MicEngine {
 
   /**
    * Sample current audio buffers once per animation frame.
-   * Always computes lightweight live pitch monitor so the top-bar Mic pill
-   * can show `Live · C4` when you play a key and stay calm `Live` in silence.
    */
   sample(nowMs = performance.now()) {
-    if (!this.active || !this.timeAnalyser || !this.freqAnalyser || !this.ctx) {
+    if (!this.active || !this.timeAnalyser || !this.freqAnalyser || !this.bassAnalyser || !this.ctx) {
       return { active: false, calibrating: false, level01: 0, rms: 0, monitorNote: null };
     }
 
@@ -335,15 +375,18 @@ export class MicEngine {
     this.lastSampleMs = nowMs;
 
     this.timeAnalyser.getFloatTimeDomainData(this.timeBuf);
-    this.freqAnalyser.getFloatTimeDomainData(this.bassTimeBuf);
+    this.bassAnalyser.getFloatTimeDomainData(this.bassTimeBuf);
     this.freqAnalyser.getFloatFrequencyData(this.rawFreqBuf);
 
-    const fastRms = computeRms(this.timeBuf, 512);
-    const slowRms = computeRms(this.timeBuf, 2048);
+    // 5.3ms fast hammer window vs preceding 21ms pre-attack window
+    const fastRms = computeRms(this.timeBuf, 256, 0);
+    const preAttackRms = computeRms(this.timeBuf, 1024, 256);
+    const slowRms = computeRms(this.timeBuf, 1536, 0);
 
-    // 1. Linear-power 2-frame EMA spectrum + pre-strike baseline spectrum
+    // 1. Linear-power 2-frame EMA spectrum + 4-frame (~65ms) short-window spectral flux
+    // (Prevents both Rayleigh noise spikes AND sustained early notes from posing as fresh attacks!)
     const len = this.rawFreqBuf.length;
-    const decay = Math.exp(-dtMs / 85);
+    const decay = Math.exp(-dtMs / 55);
 
     if (!this.hasPrevSpectrum) {
       if (slowRms > 1e-6) {
@@ -351,38 +394,38 @@ export class MicEngine {
           const db = Number.isFinite(this.rawFreqBuf[i]) ? Math.max(-120, this.rawFreqBuf[i]) : -110;
           this.smoothPowerBuf[i] = Math.pow(10, db / 10);
           this.smoothFreqBuf[i] = db;
-          this.baselineFreqBuf[i] = db;
           this.onsetDeltaBuf[i] = 0;
         }
+        for (const h of this.specHistory) h.set(this.smoothFreqBuf);
+        this.specHistIdx = 0;
         this.hasPrevSpectrum = true;
       }
     } else {
+      const oldestHist = this.specHistory[this.specHistIdx];
       for (let i = 0; i < len; i++) {
         const rawDb = Number.isFinite(this.rawFreqBuf[i]) ? Math.max(-120, this.rawFreqBuf[i]) : -110;
         const rawPow = Math.pow(10, rawDb / 10);
-        const smPow = this.smoothPowerBuf[i] * 0.52 + rawPow * 0.48;
+        // Slightly snappier EMA (0.42 old / 0.58 new) for lower latency while smoothing Rayleigh nulls
+        const smPow = this.smoothPowerBuf[i] * 0.42 + rawPow * 0.58;
         this.smoothPowerBuf[i] = smPow;
 
         const smDb = 10 * Math.log10(Math.max(1e-12, smPow));
         this.smoothFreqBuf[i] = smDb;
 
-        // Pre-strike baseline tracks ambient/sustain slowly, freezing slightly during sharp upward jumps
-        const baseDb = this.baselineFreqBuf[i];
-        const riseAboveBase = smDb - baseDb;
-        const alphaBase = riseAboveBase > 5.5 ? 0.018 : 0.12;
-        this.baselineFreqBuf[i] = baseDb + (smDb - baseDb) * alphaBase;
-
-        const posOnset = Math.max(0, riseAboveBase);
-        this.onsetDeltaBuf[i] = Math.max(this.onsetDeltaBuf[i] * decay, posOnset);
+        const shortFlux = Math.max(0, smDb - oldestHist[i]);
+        this.onsetDeltaBuf[i] = Math.max(this.onsetDeltaBuf[i] * decay, shortFlux);
       }
+      // Overwrite oldest slot with current frame & advance ring index
+      oldestHist.set(this.smoothFreqBuf);
+      this.specHistIdx = (this.specHistIdx + 1) % SPEC_HIST_LEN;
     }
 
-    // 2. Warmup-safe Room Calibration (skips zero-filled hardware startup frames!)
+    // 2. Warmup-safe Room Calibration (skips zero-filled hardware startup frames)
     if (this.calibrating) {
       if (!this.calibStartedSampling) {
         if (slowRms > 1e-6 || nowMs >= this.calibWarmupDeadlineMs) {
           this.calibStartedSampling = true;
-          this.calibrationEndMs = nowMs + (this.calibDurationMs || 800);
+          this.calibrationEndMs = nowMs + (this.calibDurationMs || 850);
         }
       }
 
@@ -391,7 +434,6 @@ export class MicEngine {
           this.calibrationSamples.push(slowRms);
           if (this.hasPrevSpectrum) {
             for (let i = 0; i < len; i++) {
-              // Capture upper envelope of room hum/noise per frequency bin
               if (this.smoothFreqBuf[i] > this.roomFloorBuf[i]) {
                 this.roomFloorBuf[i] = this.smoothFreqBuf[i];
               }
@@ -416,19 +458,63 @@ export class MicEngine {
       }
     }
 
+    // 3. Fast leading-edge hammer transient timestamping (5.3ms precision!)
     const rmsGate = this.getEffectiveRmsGate();
-    const jumpRatio = fastRms / Math.max(rmsGate * 0.85, this.lastRms, 0.002);
-    if (fastRms > rmsGate && jumpRatio >= 1.58) {
-      this.lastAttackMs = nowMs;
-      if (jumpRatio >= 2.15) {
+    const jumpRatio = fastRms / Math.max(rmsGate * 0.78, preAttackRms, 0.002);
+    if (fastRms > rmsGate && jumpRatio >= 1.55) {
+      // Latch the LEADING EDGE of the hammer strike (don't keep overwriting as the sound swells)
+      if ((nowMs - this.lastAttackMs) > 45) {
+        this.lastAttackMs = nowMs;
+      }
+      if (jumpRatio >= 2.10 && (nowMs - this.lastStrongAttackMs) > 45) {
         this.lastStrongAttackMs = nowMs;
+      }
+    }
+
+    // 4. Sync calibration low-band piano strike detector (immune to 3.4 kHz sync click!)
+    if (this.syncMode && !this.calibrating && this.hasPrevSpectrum) {
+      const lowFast = computeLowBandRms(this.timeBuf, this.ctx.sampleRate, 384, 0);
+      const lowPre = computeLowBandRms(this.timeBuf, this.ctx.sampleRate, 1024, 384);
+      const lowGate = Math.max(rmsGate * 0.85, 0.0045);
+      if (lowFast > lowGate && lowFast / Math.max(lowGate * 0.75, lowPre, 0.0018) >= 1.65) {
+        if ((nowMs - this.syncPendingAttackMs) > 220 && (nowMs - this.syncLastReportedMs) > 260) {
+          this.syncPendingAttackMs = nowMs;
+        }
+      }
+
+      if (this.syncPendingAttackMs > 0) {
+        const age = nowMs - this.syncPendingAttackMs;
+        if (age > 130) {
+          // Timed out without confirming a tonal piano key (was a non-piano knock/click)
+          this.syncPendingAttackMs = 0;
+        } else if (age >= 12) {
+          const binHz = this.ctx.sampleRate / this.freqAnalyser.fftSize;
+          const confirmed = detectMonitorPitch({
+            freqBuf: this.smoothFreqBuf,
+            roomFloorBuf: this.roomFloorBuf,
+            timeBuf: this.bassTimeBuf,
+            sampleRate: this.ctx.sampleRate,
+            binHz,
+            minSnrDb: Math.max(9.5, 11.5 + this.sensitivityBiasDb),
+            maxMidi: 83, // C2–B5 (< 1 kHz fundamental, completely below 3.4 kHz click!)
+          });
+          if (confirmed) {
+            this.latestSyncStrike = {
+              timeMs: this.syncPendingAttackMs,
+              noteName: confirmed.name,
+              midi: confirmed.midi,
+            };
+            this.syncLastReportedMs = nowMs;
+            this.syncPendingAttackMs = 0;
+          }
+        }
       }
     }
 
     this.prevRms = this.lastRms;
     this.lastRms = slowRms;
 
-    // 3. Throttled Live Pitch Monitor (~11 Hz) for top-bar Mic pill & Settings readout
+    // 5. Throttled Live Pitch Monitor (~11 Hz) for top-bar Mic pill & Settings readout
     if (!this.calibrating && nowMs >= this.suppressUntilMs && (nowMs - this.lastMonitorReadMs) >= 90) {
       this.lastMonitorReadMs = nowMs;
       if (slowRms >= rmsGate && this.hasPrevSpectrum) {
@@ -439,11 +525,11 @@ export class MicEngine {
           timeBuf: this.bassTimeBuf,
           sampleRate: this.ctx.sampleRate,
           binHz,
-          minSnrDb: Math.max(10.0, 12.5 + this.sensitivityBiasDb),
+          minSnrDb: Math.max(10.0, 12.0 + this.sensitivityBiasDb),
         });
         if (detected) {
           this.monitorNote = detected;
-          this.monitorHoldUntilMs = nowMs + 360;
+          this.monitorHoldUntilMs = nowMs + 340;
         } else if (nowMs > this.monitorHoldUntilMs) {
           this.monitorNote = null;
         }
@@ -452,7 +538,7 @@ export class MicEngine {
       }
     }
 
-    // Meter bar relative to calibrated gate (stays near 0% in quiet room, rises cleanly on key strike)
+    // Meter bar relative to calibrated gate
     const cleanRms = Math.max(0, slowRms - this.calibratedFloorRms * 1.1);
     const level01 = Math.max(0, Math.min(1, Math.log10(1 + cleanRms * 85) / Math.log10(1 + 14)));
 
@@ -467,27 +553,30 @@ export class MicEngine {
 
   /**
    * Check whether a specific expected piano MIDI pitch is being struck right now.
-   * Requires 2 consecutive matching frames (~16–33ms) so single-frame clicks/noise never false-fire.
+   * Requires 2 consecutive matching frames (~16–33ms) and returns `eventAgeMs`
+   * pointing back to the leading-edge hammer impact so FFT/frame lag doesn't skew timing!
    */
   checkTargetPitch(midi, options = {}, nowMs = performance.now()) {
     if (!this.active || this.calibrating || !this.hasPrevSpectrum || !this.ctx || !this.freqAnalyser) {
-      return { matched: false, confidence: 0, reason: 'inactive' };
+      return { matched: false, confidence: 0, eventAgeMs: 0, reason: 'inactive' };
     }
     if (nowMs < this.suppressUntilMs) {
       this.candidateStreak.set(midi, 0);
-      return { matched: false, confidence: 0, reason: 'suppressed-click' };
+      this.candidateFirstSeenMs.delete(midi);
+      return { matched: false, confidence: 0, eventAgeMs: 0, reason: 'suppressed-click' };
     }
     if (this.lastRms < this.getEffectiveRmsGate()) {
       this.candidateStreak.set(midi, 0);
-      return { matched: false, confidence: 0, reason: 'below-noise-gate' };
+      this.candidateFirstSeenMs.delete(midi);
+      return { matched: false, confidence: 0, eventAgeMs: 0, reason: 'below-noise-gate' };
     }
-    if (this.wasRecentlyTriggered(midi, nowMs, 165)) {
-      return { matched: false, confidence: 0, reason: 'debounced' };
+    if (this.wasRecentlyTriggered(midi, nowMs, 155)) {
+      return { matched: false, confidence: 0, eventAgeMs: 0, reason: 'debounced' };
     }
 
     const binHz = this.ctx.sampleRate / this.freqAnalyser.fftSize;
-    const hasGlobalAttack = (nowMs - this.lastAttackMs) <= 120;
-    const hasStrongAttack = (nowMs - this.lastStrongAttackMs) <= 120;
+    const hasGlobalAttack = (nowMs - this.lastAttackMs) <= 110;
+    const hasStrongAttack = (nowMs - this.lastStrongAttackMs) <= 110;
 
     const res = evaluateTargetMidi(
       midi,
@@ -507,15 +596,27 @@ export class MicEngine {
 
     if (!res.matched) {
       this.candidateStreak.set(midi, 0);
-      return res;
+      this.candidateFirstSeenMs.delete(midi);
+      return { ...res, eventAgeMs: 0 };
     }
 
     const nextStreak = (this.candidateStreak.get(midi) || 0) + 1;
     this.candidateStreak.set(midi, nextStreak);
-    if (nextStreak < 2) {
-      return { matched: false, confidence: res.confidence, reason: 'awaiting-2nd-frame' };
+    if (nextStreak === 1) {
+      this.candidateFirstSeenMs.set(midi, nowMs);
+      return { matched: false, confidence: res.confidence, eventAgeMs: 0, reason: 'awaiting-2nd-frame' };
     }
 
-    return res;
+    // Back-date this hit to the fast 5ms hammer impact so FFT & 2-frame latency don't shift timing!
+    const sinceAttack = nowMs - this.lastAttackMs;
+    let eventAgeMs;
+    if (sinceAttack >= 0 && sinceAttack <= 105) {
+      eventAgeMs = sinceAttack;
+    } else {
+      const firstSeen = this.candidateFirstSeenMs.get(midi) ?? (nowMs - 16);
+      eventAgeMs = Math.min(65, Math.max(20, (nowMs - firstSeen) + 26));
+    }
+
+    return { ...res, eventAgeMs };
   }
 }

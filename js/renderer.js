@@ -11,7 +11,7 @@
  *   accidentals, ledger lines, chord second offsets, ties, tuplets, 8va/8vb, pedal
  */
 
-import { KEY_SIG_STEPS } from './theory.js?v=5';
+import { KEY_SIG_STEPS } from './theory.js?v=6';
 
 export const DEFAULT_FINGER_COLORS = {
   1: { hex: '#003F88', label: 'Deep Navy' },
@@ -94,24 +94,24 @@ export class ScoreRenderer {
   }
 
   /**
-   * Trigger tactile concentric 波紋 ripple at the judgment line for a note.
+   * Record note hit state; fire tactile concentric 波紋 ripple ONLY on PERFECT.
    */
   triggerHit(note, nowSec, quality = 'perfect') {
+    const isPerfect = quality === 'perfect';
+    this.noteStates.set(note.id, { state: isPerfect ? 'hit' : 'good', time: nowSec });
+    if (!isPerfect) return;
+
     const color = this.getNoteColor(note);
     const y = this.staffStepToY(note.staff, note.staffStep);
     const x = this.metrics.judgeX;
 
-    this.noteStates.set(note.id, { state: quality === 'good' ? 'good' : 'hit', time: nowSec });
     this.ripples.push({ x, y, color, age: 0, maxAge: 0.38, maxR: 32, width: 2.6 });
     this.ripples.push({ x, y, color, age: -0.055, maxAge: 0.46, maxR: 48, width: 1.4 });
   }
 
   triggerMiss(note, nowSec) {
-    const y = this.staffStepToY(note.staff, note.staffStep);
-    const x = this.metrics.judgeX;
-
+    // Miss marks the notehead miss-red without firing a distracting ripple
     this.noteStates.set(note.id, { state: 'miss', time: nowSec });
-    this.ripples.push({ x, y, color: THEME.missColor, age: 0, maxAge: 0.30, maxR: 22, width: 2.0 });
   }
 
   /**
@@ -556,10 +556,10 @@ export class ScoreRenderer {
           accOffsetStep++;
         }
 
-        // Clicky 110ms scale snap on hit
+        // Clicky 110ms scale snap on PERFECT hit only
         let popScale = 1;
         const st = this.noteStates.get(n.id);
-        if (st && (st.state === 'hit' || st.state === 'good')) {
+        if (st && st.state === 'hit') {
           const age = nowSec - st.time;
           if (age >= 0 && age < 0.11) {
             popScale = 1 + Math.sin((age / 0.11) * Math.PI) * 0.28;

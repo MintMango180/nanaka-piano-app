@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -27,9 +27,20 @@
         </button>
       </div>
 
-      <!-- Fixed-Position Judgment HUD (文字は定位置で) -->
+      <!-- Fixed-Position Per-Hand Judgment HUD (LH | RH + Combo) -->
       <div class="topbar-center" aria-live="polite">
         <div id="hudJudge" class="hud-judge" data-state="idle">READY</div>
+        <div id="hudHands" class="hud-hands hidden">
+          <div id="hudSlotLh" class="hud-hand-slot">
+            <span class="hud-hand-tag">LH</span>
+            <span id="hudJudgeLh" class="hud-hand-val" data-state="idle">—</span>
+          </div>
+          <span id="hudHandSep" class="hud-hand-sep" aria-hidden="true"></span>
+          <div id="hudSlotRh" class="hud-hand-slot">
+            <span class="hud-hand-tag">RH</span>
+            <span id="hudJudgeRh" class="hud-hand-val" data-state="idle">—</span>
+          </div>
+        </div>
         <div id="hudCombo" class="hud-combo">—</div>
       </div>
 
@@ -83,6 +94,11 @@
             <span class="bd-item perfect"><strong id="statPerfect">0</strong> Perfect</span>
             <span class="bd-item good"><strong id="statGood">0</strong> Good</span>
             <span class="bd-item miss"><strong id="statMiss">0</strong> Miss</span>
+          </div>
+
+          <div id="completeHandBreakdown" class="complete-hand-breakdown tabular hidden">
+            <span id="statHandLh" class="hand-bd-pill"></span>
+            <span id="statHandRh" class="hand-bd-pill"></span>
           </div>
 
           <div class="complete-actions">
@@ -256,17 +272,31 @@
         </div>
         <div class="popover-row">
           <span class="popover-sublabel">Timing Offset</span>
-          <span id="micOffsetVal" class="popover-value tabular">+40 ms</span>
+          <div class="inline-actions">
+            <span id="micOffsetVal" class="popover-value tabular">+120 ms</span>
+            <button id="micSyncBtn" class="mini-btn accent" type="button" title="Measure exact tablet + piano latency">Sync</button>
+          </div>
+        </div>
+        <div id="micSyncBox" class="mic-sync-box hidden">
+          <div class="mic-sync-head">
+            <span id="micSyncText" class="mic-sync-text">Listen to 2 clicks, then strike any key on 4 beats…</span>
+            <span id="micSyncCount" class="mic-sync-count tabular">0/4</span>
+          </div>
+          <div class="mic-sync-track">
+            <div class="mic-sync-target"></div>
+            <div id="micSyncCursor" class="mic-sync-cursor"></div>
+          </div>
         </div>
         <div class="slider-row">
-          <input id="micOffsetSlider" type="range" min="-100" max="120" step="10" value="40" />
-          <button id="micOffsetResetBtn" class="mini-btn" type="button">+40</button>
+          <input id="micOffsetSlider" type="range" min="-100" max="350" step="5" value="120" />
+          <button id="micOffsetResetBtn" class="mini-btn" type="button">Reset</button>
         </div>
         <div class="popover-row">
           <span class="popover-sublabel">Timing Window</span>
           <div id="strictnessGroup" class="seg-group" role="group" aria-label="Timing strictness">
-            <button type="button" class="seg-btn active" data-strict="easy">Easy</button>
-            <button type="button" class="seg-btn" data-strict="normal">Normal</button>
+            <button type="button" class="seg-btn" data-strict="strict">Strict</button>
+            <button type="button" class="seg-btn active" data-strict="normal">Normal</button>
+            <button type="button" class="seg-btn" data-strict="easy">Easy</button>
           </div>
         </div>
       </div>
@@ -332,6 +362,6 @@
     <div id="toast" class="toast hidden" role="status"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=5"></script>
+  <script type="module" src="./js/app.js?v=6"></script>
 </body>
 </html>

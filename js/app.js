@@ -6,16 +6,26 @@
  * Gentle Audio Preview, Scrubber, Tap Test, and End-of-Song Completion Card.
  */
 
-import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js?v=5';
-import { ScoreLibrary } from './library.js?v=5';
-import { PianoSynth } from './synth.js?v=5';
-import { MicEngine } from './micEngine.js?v=5';
-import { RhythmJudge } from './rhythmJudge.js?v=5';
+import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js?v=6';
+import { ScoreLibrary } from './library.js?v=6';
+import { PianoSynth } from './synth.js?v=6';
+import { MicEngine } from './micEngine.js?v=6';
+import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=6';
+
+function getDefaultOffsetMs() {
+  return /Android/i.test(navigator.userAgent || '') ? 120 : 40;
+}
 
 const dom = {
   songTitle: document.getElementById('songTitle'),
   songMeta: document.getElementById('songMeta'),
   hudJudge: document.getElementById('hudJudge'),
+  hudHands: document.getElementById('hudHands'),
+  hudSlotLh: document.getElementById('hudSlotLh'),
+  hudSlotRh: document.getElementById('hudSlotRh'),
+  hudHandSep: document.getElementById('hudHandSep'),
+  hudJudgeLh: document.getElementById('hudJudgeLh'),
+  hudJudgeRh: document.getElementById('hudJudgeRh'),
   hudCombo: document.getElementById('hudCombo'),
   micBtn: document.getElementById('micBtn'),
   micBtnLabel: document.getElementById('micBtnLabel'),
@@ -39,6 +49,9 @@ const dom = {
   completeSongName: document.getElementById('completeSongName'),
   completeStats: document.getElementById('completeStats'),
   completeBreakdown: document.getElementById('completeBreakdown'),
+  completeHandBreakdown: document.getElementById('completeHandBreakdown'),
+  statHandLh: document.getElementById('statHandLh'),
+  statHandRh: document.getElementById('statHandRh'),
   statAccuracy: document.getElementById('statAccuracy'),
   statMaxCombo: document.getElementById('statMaxCombo'),
   statPerfect: document.getElementById('statPerfect'),
@@ -93,6 +106,11 @@ const dom = {
   micOffsetSlider: document.getElementById('micOffsetSlider'),
   micOffsetVal: document.getElementById('micOffsetVal'),
   micOffsetResetBtn: document.getElementById('micOffsetResetBtn'),
+  micSyncBtn: document.getElementById('micSyncBtn'),
+  micSyncBox: document.getElementById('micSyncBox'),
+  micSyncText: document.getElementById('micSyncText'),
+  micSyncCount: document.getElementById('micSyncCount'),
+  micSyncCursor: document.getElementById('micSyncCursor'),
   strictnessGroup: document.getElementById('strictnessGroup'),
 
   loopStartSelect: document.getElementById('loopStartSelect'),
@@ -139,10 +157,11 @@ const state = {
   dragScoreId: null,
   nextInGroup: null,
   toastTimer: null,
+  syncSession: null,       // Active 4-beat latency sync calibration state
 };
 
 /* ==========================================================================
-   Toast & Fixed Judgment HUD Helpers
+   Toast & Fixed Per-Hand Judgment HUD Helpers
    ========================================================================== */
 
 function showToast(message) {
@@ -154,7 +173,17 @@ function showToast(message) {
   }, 2500);
 }
 
-function setHud(stateKey, text, comboVal = 0) {
+function syncHandHudVisibility() {
+  const showLh = state.handMode === 'both' || state.handMode === 'lh';
+  const showRh = state.handMode === 'both' || state.handMode === 'rh';
+  dom.hudSlotLh.classList.toggle('hidden', !showLh);
+  dom.hudSlotRh.classList.toggle('hidden', !showRh);
+  dom.hudHandSep.classList.toggle('hidden', !(showLh && showRh));
+}
+
+function setHudStatus(stateKey, text, comboVal = 0) {
+  dom.hudHands.classList.add('hidden');
+  dom.hudJudge.classList.remove('hidden');
   dom.hudJudge.dataset.state = stateKey;
   dom.hudJudge.textContent = text;
   dom.hudJudge.classList.remove('pop');
@@ -162,6 +191,35 @@ function setHud(stateKey, text, comboVal = 0) {
     void dom.hudJudge.offsetWidth;
     dom.hudJudge.classList.add('pop');
   }
+  dom.hudCombo.textContent = comboVal > 0 ? `${comboVal} COMBO` : '—';
+}
+
+function showPerHandHud(comboVal = 0, { clearValues = false } = {}) {
+  syncHandHudVisibility();
+  dom.hudJudge.classList.add('hidden');
+  dom.hudHands.classList.remove('hidden');
+  if (clearValues) {
+    dom.hudJudgeLh.dataset.state = 'idle';
+    dom.hudJudgeLh.textContent = '—';
+    dom.hudJudgeRh.dataset.state = 'idle';
+    dom.hudJudgeRh.textContent = '—';
+  }
+  dom.hudCombo.textContent = comboVal > 0 ? `${comboVal} COMBO` : '—';
+}
+
+function setHandHud(hand, quality, comboVal = 0) {
+  syncHandHudVisibility();
+  dom.hudJudge.classList.add('hidden');
+  dom.hudHands.classList.remove('hidden');
+
+  const el = hand === 'lh' ? dom.hudJudgeLh : dom.hudJudgeRh;
+  const label = quality === 'perfect' ? 'PERFECT' : (quality === 'good' ? 'GOOD' : 'MISS');
+  el.dataset.state = quality;
+  el.textContent = label;
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  el.classList.add('pop');
+
   dom.hudCombo.textContent = comboVal > 0 ? `${comboVal} COMBO` : '—';
 }
 
@@ -188,10 +246,20 @@ function showCompletionCard() {
     dom.statMiss.textContent = String(summary.miss);
     dom.completeStats.classList.remove('hidden');
     dom.completeBreakdown.classList.remove('hidden');
+
+    const { lh, rh } = summary.hands;
+    if (state.handMode === 'both' && lh.total > 0 && rh.total > 0) {
+      dom.statHandLh.innerHTML = `<strong>LH</strong> ${lh.perfect}P · ${lh.good}G · ${lh.miss}M`;
+      dom.statHandRh.innerHTML = `<strong>RH</strong> ${rh.perfect}P · ${rh.good}G · ${rh.miss}M`;
+      dom.completeHandBreakdown.classList.remove('hidden');
+    } else {
+      dom.completeHandBreakdown.classList.add('hidden');
+    }
   } else {
     dom.completeHeadline.textContent = 'Score Complete';
     dom.completeStats.classList.add('hidden');
     dom.completeBreakdown.classList.add('hidden');
+    dom.completeHandBreakdown.classList.add('hidden');
   }
 
   // Configure big "Next Song in Group" button
@@ -229,11 +297,12 @@ function resetPlaybackState(beat = null) {
   const idleText = state.micActive
     ? 'PLAY PIANO'
     : (state.tapTestMode ? 'TAP ON BEAT' : 'READY');
-  setHud('idle', idleText, 0);
+  setHudStatus('idle', idleText, 0);
   updateScrubberUI();
 }
 
 function startWithCountIn(targetBeat, { resetStats = true } = {}) {
+  stopSyncCalibration();
   hideCompletionCard();
   const countIn = state.countInBeats;
   state.playOriginBeat = targetBeat;
@@ -247,8 +316,7 @@ function startWithCountIn(targetBeat, { resetStats = true } = {}) {
     judge.reset();
   } else {
     // Looping preserves combo/stats while re-opening notes in the loop window
-    judge.judged.clear();
-    judge.lastHitBeatByMidi.clear();
+    judge.resetLoopWindow();
   }
   mic.resetTriggers();
   renderer.resetFeedback();
@@ -258,11 +326,12 @@ function startWithCountIn(targetBeat, { resetStats = true } = {}) {
   const comboDisplay = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
   if (countIn > 0) {
     state.lastCountInNum = countIn;
-    setHud('countin', String(countIn), comboDisplay);
-    if (state.micActive) mic.suppressFor(195);
-    synth.playCountInClick(countIn === 1);
+    setHudStatus('countin', String(countIn), comboDisplay);
+    if (synth.playCountInClick(countIn === 1) && state.micActive) {
+      mic.suppressFor(80);
+    }
   } else {
-    setHud('idle', state.micActive ? 'LISTENING' : 'PLAYING', comboDisplay);
+    showPerHandHud(comboDisplay, { clearValues: true });
   }
   updateScrubberUI();
 }
@@ -280,7 +349,7 @@ function handleRestart() {
 }
 
 /* ==========================================================================
-   Microphone Toggle & Calibration
+   Microphone Toggle, Room Calibration & 4-Beat Piano Latency Sync
    ========================================================================== */
 
 function syncMicButtonUI(liveNoteName = null) {
@@ -307,10 +376,11 @@ function syncMicButtonUI(liveNoteName = null) {
   }
 }
 
-async function toggleMic() {
-  if (mic.starting) return;
+async function toggleMic({ onReady = null } = {}) {
+  if (mic.starting) return false;
 
   if (state.micActive) {
+    stopSyncCalibration();
     mic.stop();
     state.micActive = false;
     if (state.guideAudioBeforeMic !== null) {
@@ -321,16 +391,15 @@ async function toggleMic() {
     syncMicButtonUI();
     resetPlaybackState();
     showToast('Mic off · Preview mode');
-    return;
+    return false;
   }
 
-  // Show immediate synchronous feedback on frame 1 so Xiaomi/iPad users see tap registered
+  // Immediate synchronous feedback on frame 1 so Xiaomi/iPad users see tap registered
   dom.micBtn.classList.add('calibrating');
   dom.micBtnLabel.textContent = 'Asking…';
   showToast('Requesting microphone access…');
 
   try {
-    // Unlock playback synth too (non-blocking), while MicEngine uses its own dedicated context
     synth.ensureContext();
     await mic.start();
     state.micActive = true;
@@ -355,20 +424,27 @@ async function toggleMic() {
 
     mic.startCalibration(850, () => {
       syncMicButtonUI();
-      showToast('Mic ready · Strike any key to see Live note');
-      if (!state.playing) setHud('idle', 'PLAY PIANO', 0);
+      if (typeof onReady === 'function') {
+        onReady();
+      } else {
+        showToast('Mic ready · Strike any key to see Live note');
+      }
+      if (!state.playing) setHudStatus('idle', 'PLAY PIANO', 0);
     });
     syncMicButtonUI();
+    return true;
   } catch (err) {
     console.error('Mic error:', err);
     state.micActive = false;
     dom.micBtn.classList.remove('calibrating', 'active');
     syncMicButtonUI();
     showToast(err?.message || 'Could not access microphone');
+    return false;
   }
 }
 
 function triggerManualCalibration() {
+  stopSyncCalibration();
   if (!state.micActive) {
     toggleMic();
     return;
@@ -379,6 +455,135 @@ function triggerManualCalibration() {
   });
   syncMicButtonUI();
   showToast('Calibrating room noise…');
+}
+
+function stopSyncCalibration() {
+  if (!state.syncSession) return;
+  state.syncSession = null;
+  mic.setSyncMode(false);
+  dom.micSyncBox.classList.add('hidden');
+  dom.micSyncBtn.textContent = 'Sync';
+  dom.micSyncBtn.classList.add('accent');
+  dom.micSyncCursor.classList.remove('flash');
+}
+
+function beginSyncBeats() {
+  if (!state.micActive || mic.calibrating) return;
+  if (state.playing) {
+    state.playing = false;
+    updatePlayButton();
+  }
+  synth.ensureContext();
+  mic.resumeIfNeeded();
+  mic.setSyncMode(true);
+
+  const periodMs = 820; // ~73 BPM steady visual + high-band click
+  const now = performance.now();
+  const startMs = now + 450;
+  // 2 lead-in beats (indices 0, 1) + 4 measured beats (indices 2, 3, 4, 5)
+  const beatTimes = Array.from({ length: 6 }, (_, i) => startMs + i * periodMs);
+
+  state.syncSession = {
+    periodMs,
+    beatTimes,
+    lastClickedIdx: -1,
+    capturedByBeat: new Map(), // beatIdx (2..5) -> rawOffsetMs
+    flashUntilMs: 0,
+  };
+
+  dom.micSyncBox.classList.remove('hidden');
+  dom.micSyncText.textContent = 'Listen to 2 clicks, then strike any key on the line…';
+  dom.micSyncCount.textContent = '0/4';
+  dom.micSyncBtn.textContent = 'Stop';
+  dom.micSyncBtn.classList.remove('accent');
+}
+
+function toggleSyncCalibration() {
+  if (state.syncSession) {
+    stopSyncCalibration();
+    showToast('Sync canceled');
+    return;
+  }
+  if (!state.micActive) {
+    toggleMic({ onReady: () => beginSyncBeats() });
+    return;
+  }
+  if (mic.calibrating) {
+    showToast('Wait 1 sec for room calibration to finish…');
+    return;
+  }
+  beginSyncBeats();
+}
+
+function stepSyncCalibration(nowMs) {
+  const s = state.syncSession;
+  if (!s) return;
+
+  // Trigger high-band soft clicks exactly on each scheduled beat
+  for (let i = s.lastClickedIdx + 1; i < s.beatTimes.length; i++) {
+    if (nowMs >= s.beatTimes[i]) {
+      s.lastClickedIdx = i;
+      const isLeadIn = i < 2;
+      synth.playSyncClick(isLeadIn);
+      if (isLeadIn) {
+        dom.micSyncText.textContent = `Listen… (${i + 1}/2)`;
+      } else {
+        dom.micSyncText.textContent = 'Strike any piano key on the line!';
+      }
+    }
+  }
+
+  // Smooth visual dot sweeping right -> left onto the target line (22%)
+  let nextIdx = s.beatTimes.findIndex(t => t >= nowMs);
+  if (nextIdx === -1) nextIdx = s.beatTimes.length - 1;
+  const distMs = s.beatTimes[nextIdx] - nowMs;
+  const frac = distMs / s.periodMs; // 1.0 -> 0.0 as dot approaches target line
+  const leftPct = Math.max(4, Math.min(98, 22 + frac * 76));
+  dom.micSyncCursor.style.left = `${leftPct}%`;
+  dom.micSyncCursor.classList.toggle('flash', nowMs < s.flashUntilMs);
+
+  // Check for confirmed low-band piano strike
+  const strike = mic.consumeSyncStrike();
+  if (strike) {
+    // Match against closest measured beat (indices 2..5) within [-180, +420] ms
+    let bestBeat = -1;
+    let bestErr = Infinity;
+    for (let i = 2; i < s.beatTimes.length; i++) {
+      if (s.capturedByBeat.has(i)) continue;
+      const diff = strike.timeMs - s.beatTimes[i];
+      if (diff >= -180 && diff <= 420 && Math.abs(diff) < Math.abs(bestErr)) {
+        bestErr = diff;
+        bestBeat = i;
+      }
+    }
+    if (bestBeat !== -1) {
+      s.capturedByBeat.set(bestBeat, bestErr);
+      s.flashUntilMs = nowMs + 180;
+      const n = s.capturedByBeat.size;
+      dom.micSyncCount.textContent = `${n}/4`;
+      dom.micSyncText.textContent = `Heard ${strike.noteName} (${bestErr >= 0 ? '+' : ''}${Math.round(bestErr)} ms)`;
+    }
+  }
+
+  // Finish once all 4 beats captured OR 480ms after the last beat
+  const endDeadline = s.beatTimes[s.beatTimes.length - 1] + 480;
+  if (s.capturedByBeat.size >= 4 || nowMs >= endDeadline) {
+    const samples = [...s.capturedByBeat.values()].sort((a, b) => a - b);
+    stopSyncCalibration();
+    if (samples.length >= 2) {
+      const mid = Math.floor(samples.length / 2);
+      const median = samples.length % 2 === 1
+        ? samples[mid]
+        : (samples[mid - 1] + samples[mid]) * 0.5;
+      const rounded = Math.max(-100, Math.min(350, Math.round(median / 5) * 5));
+      judge.configure({ offsetMs: rounded });
+      library.updatePrefs({ micOffsetMs: rounded });
+      syncMicSettingsUI();
+      showToast(`Synced! Timing Offset set to ${rounded >= 0 ? '+' : ''}${rounded} ms`);
+    } else {
+      showToast('Could not hear 4 piano strikes — play firmer and retry Sync');
+    }
+  }
 }
 
 /* ==========================================================================
@@ -533,6 +738,7 @@ function updateScrubberUI() {
 
 function togglePlay() {
   if (!state.score) return;
+  stopSyncCalibration();
   synth.ensureContext();
   mic.resumeIfNeeded();
   hideCompletionCard();
@@ -548,6 +754,8 @@ function togglePlay() {
 
     state.playing = true;
     updatePlayButton();
+    const comboDisplay = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
+    showPerHandHud(comboDisplay);
   } else {
     state.playing = false;
     updatePlayButton();
@@ -562,41 +770,45 @@ function handleUserTapTest(nowSec) {
   const bpm = (activeM?.bpm || 80) * state.tempoScale;
   const beatPerSec = bpm / 60;
 
-  const perfectBeats = 0.135 * beatPerSec;
-  const goodBeats = 0.255 * beatPerSec;
+  const { perfectMs, goodMs } = judge.getWindowsMs(null);
+  const perfectBeats = (perfectMs / 1000) * beatPerSec;
+  const goodBeats = (goodMs / 1000) * beatPerSec;
 
+  const groups = getHandChordGroups(state.score);
   let bestDelta = Infinity;
   let targetBeat = null;
 
-  for (const n of state.score.attackNotes) {
-    if (n.startBeat < state.playOriginBeat - 1e-4) continue;
-    if (!judge.isNoteActiveForHand(n)) continue;
-    if (judge.judged.has(n.id)) continue;
-    const delta = Math.abs(n.startBeat - state.currentBeat);
+  for (const g of groups) {
+    if (g.startBeat < state.playOriginBeat - 1e-4) continue;
+    if (!judge.isHandActive(g.hand)) continue;
+    if (judge.resolvedGroups.has(g.id)) continue;
+    const delta = Math.abs(g.startBeat - state.currentBeat);
     if (delta <= goodBeats && delta < bestDelta) {
       bestDelta = delta;
-      targetBeat = n.startBeat;
+      targetBeat = g.startBeat;
     }
   }
 
   if (targetBeat === null) return;
 
-  const chordNotes = state.score.attackNotes.filter(
-    n => n.startBeat >= state.playOriginBeat - 1e-4
-      && judge.isNoteActiveForHand(n)
-      && !judge.judged.has(n.id)
-      && Math.abs(n.startBeat - targetBeat) <= 0.04
+  const matchedGroups = groups.filter(
+    g => g.startBeat >= state.playOriginBeat - 1e-4
+      && judge.isHandActive(g.hand)
+      && !judge.resolvedGroups.has(g.id)
+      && Math.abs(g.startBeat - targetBeat) <= 0.04
   );
   const quality = bestDelta <= perfectBeats ? 'perfect' : 'good';
 
-  for (const n of chordNotes) {
-    judge.recordManualOutcome(n, quality);
-    renderer.triggerHit(n, nowSec, quality);
-    const holdSec = Math.max(0.18, (n.holdDurBeats * 60) / bpm);
-    synth.playNote(n.midi, holdSec, 0.72);
+  for (const g of matchedGroups) {
+    judge.recordManualGroupOutcome(g, quality);
+    for (const n of g.notes) {
+      renderer.triggerHit(n, nowSec, quality);
+      const holdSec = Math.max(0.18, (n.holdDurBeats * 60) / bpm);
+      synth.playNote(n.midi, holdSec, 0.72);
+    }
+    setHandHud(g.hand, quality, judge.combo);
   }
   synth.playHitTick();
-  setHud(quality, quality === 'perfect' ? 'PERFECT' : 'GOOD', judge.combo);
 }
 
 let lastFrameTs = performance.now();
@@ -607,12 +819,15 @@ function animationLoop(ts) {
   const nowSec = ts / 1000;
   const nowMs = performance.now();
 
-  // Sample microphone every frame when active (updates both top-bar Live · C4 pill and Settings monitor)
+  // Sample microphone every frame when active (updates top-bar Live · C4 pill, Settings monitor, & Sync)
   if (state.micActive) {
     const telemetry = mic.sample(nowMs);
     const heardName = telemetry.monitorNote?.name || null;
     if (!telemetry.calibrating) {
       syncMicButtonUI(heardName);
+    }
+    if (state.syncSession) {
+      stepSyncCalibration(nowMs);
     }
     const popoverOpen = !dom.settingsPopover.classList.contains('hidden');
     if (popoverOpen) {
@@ -646,35 +861,33 @@ function animationLoop(ts) {
       if (remaining >= 1 && remaining !== state.lastCountInNum) {
         state.lastCountInNum = remaining;
         const comboVal = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
-        setHud('countin', String(remaining), comboVal);
-        if (state.micActive) mic.suppressFor(195);
-        synth.playCountInClick(remaining === 1);
+        setHudStatus('countin', String(remaining), comboVal);
+        if (synth.playCountInClick(remaining === 1) && state.micActive) {
+          mic.suppressFor(80);
+        }
       }
     } else {
       if (state.lastCountInNum !== null) {
         state.lastCountInNum = null;
         if (state.micActive) mic.resetTriggers();
-        if (dom.hudJudge.dataset.state === 'countin') {
-          const comboVal = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
-          setHud('idle', state.micActive ? 'LISTENING' : (state.tapTestMode ? 'TAP ON BEAT' : 'PLAYING'), comboVal);
-        }
+        const comboVal = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
+        showPerHandHud(comboVal, { clearValues: true });
       }
 
-      // Metronome clicks during playback (shielded from mic self-triggering)
+      // High-band gentle metronome clicks (no long mic blindfold during live playing!)
       if (synth.metronomeEnabled && m) {
         const pulseUnit = m.timeSig.pulseBeats || 1;
         const localPulse = Math.floor((state.currentBeat - m.startBeat + 1e-4) / pulseUnit);
         const key = `${m.index}:${localPulse}`;
         if (key !== state.lastPulseKey) {
           state.lastPulseKey = key;
-          if (state.micActive) mic.suppressFor(190);
           synth.playMetronomeClick(localPulse === 0);
         }
       }
 
       if (state.micActive) {
-        // === LIVE ACOUSTIC PIANO MICROPHONE JUDGMENT ===
-        const { hits, misses } = judge.evaluateMicFrame({
+        // === LIVE ACOUSTIC PIANO PER-HAND MICROPHONE JUDGMENT ===
+        const { handEvents } = judge.evaluateMicFrame({
           score: state.score,
           currentBeat: state.currentBeat,
           playOriginBeat: state.playOriginBeat,
@@ -683,46 +896,44 @@ function animationLoop(ts) {
           onPitchMatched: (midi) => mic.notifyMidiMatched(midi, nowMs),
         });
 
-        if (hits.length > 0) {
-          let bestQuality = 'good';
-          for (const h of hits) {
-            renderer.triggerHit(h.note, nowSec, h.quality);
-            if (h.quality === 'perfect') bestQuality = 'perfect';
-          }
-          setHud(bestQuality, bestQuality === 'perfect' ? 'PERFECT' : 'GOOD', judge.combo);
-        }
-
-        if (misses.length > 0) {
-          for (const note of misses) {
-            renderer.triggerMiss(note, nowSec);
-          }
-          if (hits.length === 0) {
-            setHud('miss', 'MISS', 0);
-          }
-        }
-      } else if (state.tapTestMode) {
-        // === TAP RHYTHM TEST MODE ===
-        const missLagBeats = (0.26 * effectiveBpm) / 60;
-        let missedAny = false;
-        for (const n of state.score.attackNotes) {
-          if (n.startBeat < state.playOriginBeat - 1e-4) continue;
-          if (!judge.isNoteActiveForHand(n)) continue;
-          if (!judge.judged.has(n.id) && state.currentBeat > n.startBeat + missLagBeats) {
-            if (n.grace) {
-              judge.judged.set(n.id, 'skipped');
+        if (handEvents.length > 0) {
+          const frameByHand = { lh: null, rh: null };
+          for (const ev of handEvents) {
+            frameByHand[ev.hand] = pickWorseQuality(frameByHand[ev.hand], ev.quality);
+            if (ev.quality === 'miss') {
+              for (const missedNote of ev.missedNotes) {
+                renderer.triggerMiss(missedNote, nowSec);
+              }
             } else {
-              judge.recordManualOutcome(n, 'miss');
-              renderer.triggerMiss(n, nowSec);
-              missedAny = true;
+              // Perfect fires crisp 波紋 + click snap; Good stays calm without ripple
+              for (const n of ev.notes) {
+                renderer.triggerHit(n, nowSec, ev.quality);
+              }
             }
           }
+          if (frameByHand.lh) setHandHud('lh', frameByHand.lh, judge.combo);
+          if (frameByHand.rh) setHandHud('rh', frameByHand.rh, judge.combo);
         }
-        if (missedAny) {
-          setHud('miss', 'MISS', 0);
+      } else if (state.tapTestMode) {
+        // === TAP RHYTHM TEST MODE (PER-HAND) ===
+        const { goodMs } = judge.getWindowsMs(null);
+        const missLagBeats = ((goodMs + 25) / 1000) * (effectiveBpm / 60);
+        const missedHands = new Set();
+        for (const g of getHandChordGroups(state.score)) {
+          if (g.startBeat < state.playOriginBeat - 1e-4) continue;
+          if (!judge.isHandActive(g.hand)) continue;
+          if (!judge.resolvedGroups.has(g.id) && state.currentBeat > g.startBeat + missLagBeats) {
+            judge.recordManualGroupOutcome(g, 'miss');
+            for (const n of g.notes) renderer.triggerMiss(n, nowSec);
+            missedHands.add(g.hand);
+          }
+        }
+        for (const h of missedHands) {
+          setHandHud(h, 'miss', 0);
         }
       } else {
         // === AUTO-PREVIEW MODE (Gentle Guide Piano + Crisp 波紋) ===
-        let chordHitThisFrame = false;
+        const hitHands = new Set();
         for (const n of state.score.attackNotes) {
           if (n.startBeat < state.playOriginBeat - 1e-4) continue;
           const crossed = (state.lastBeat < state.playOriginBeat && n.startBeat >= state.playOriginBeat && n.startBeat <= state.currentBeat)
@@ -735,13 +946,15 @@ function animationLoop(ts) {
             synth.playNote(n.midi, holdSec, vel);
             if (isActiveHand) {
               renderer.triggerHit(n, nowSec, 'perfect');
-              chordHitThisFrame = true;
+              hitHands.add(n.hand === 'lh' ? 'lh' : 'rh');
             }
           }
         }
-        if (chordHitThisFrame) {
-          state.previewCombo++;
-          setHud('perfect', 'PERFECT', state.previewCombo);
+        if (hitHands.size > 0) {
+          state.previewCombo += hitHands.size;
+          for (const h of hitHands) {
+            setHandHud(h, 'perfect', state.previewCombo);
+          }
         }
       }
     }
@@ -750,21 +963,19 @@ function animationLoop(ts) {
     if (state.loopRange && state.currentBeat >= state.loopRange.endBeat) {
       startWithCountIn(state.loopRange.startBeat, { resetStats: false });
     } else if (!state.loopRange && state.currentBeat >= state.score.totalBeats + 0.65) {
-      // Flush any trailing unjudged notes at the very end as misses in Mic/Tap modes
+      // Flush any trailing unjudged hand-chord groups cleanly as misses
       if (state.micActive || state.tapTestMode) {
-        for (const n of state.score.attackNotes) {
-          if (n.startBeat < state.playOriginBeat - 1e-4 || n.grace) continue;
-          if (!judge.isNoteActiveForHand(n)) continue;
-          if (!judge.judged.has(n.id)) {
-            judge.recordManualOutcome(n, 'miss');
-            renderer.triggerMiss(n, nowSec);
+        const flushed = judge.flushRemainingAsMiss(state.score, state.playOriginBeat);
+        for (const ev of flushed) {
+          for (const missedNote of ev.missedNotes) {
+            renderer.triggerMiss(missedNote, nowSec);
           }
         }
       }
       state.currentBeat = state.score.totalBeats;
       state.playing = false;
       updatePlayButton();
-      setHud('idle', 'COMPLETE', (state.micActive || state.tapTestMode) ? judge.maxCombo : state.previewCombo);
+      setHudStatus('idle', 'COMPLETE', (state.micActive || state.tapTestMode) ? judge.maxCombo : state.previewCombo);
       showCompletionCard();
     }
 
@@ -816,6 +1027,7 @@ function openSettings() {
 }
 
 function closeSettings() {
+  stopSyncCalibration();
   dom.settingsPopover.classList.add('hidden');
   if (!dom.libraryDrawer.classList.contains('open')) {
     dom.backdrop.classList.add('hidden');
@@ -1314,6 +1526,7 @@ function bindEvents() {
     judge.configure({ handMode: state.handMode });
     library.updatePrefs({ handMode: state.handMode });
     syncSegmentedButtons();
+    syncHandHudVisibility();
     updateSongHeader();
     const labels = { both: 'Both hands active', rh: 'Right hand only', lh: 'Left hand only' };
     showToast(labels[state.handMode]);
@@ -1338,6 +1551,7 @@ function bindEvents() {
 
   // Microphone settings
   dom.micCalibrateBtn.addEventListener('click', triggerManualCalibration);
+  dom.micSyncBtn.addEventListener('click', toggleSyncCalibration);
 
   dom.micSensSlider.addEventListener('input', () => {
     const level01 = Number(dom.micSensSlider.value) / 100;
@@ -1354,9 +1568,11 @@ function bindEvents() {
   });
 
   dom.micOffsetResetBtn.addEventListener('click', () => {
-    judge.configure({ offsetMs: 40 });
-    library.updatePrefs({ micOffsetMs: 40 });
+    const defOff = getDefaultOffsetMs();
+    judge.configure({ offsetMs: defOff });
+    library.updatePrefs({ micOffsetMs: defOff });
     syncMicSettingsUI();
+    showToast(`Timing Offset reset to +${defOff} ms`);
   });
 
   dom.strictnessGroup.addEventListener('click', (e) => {
@@ -1616,20 +1832,43 @@ async function boot() {
   state.countInBeats = prefs.countInBeats ?? 5;
   state.handMode = prefs.handMode || 'both';
 
-  // One-time migration from initial v4 0.65 default to balanced 0.55 upright preset
+  // One-time migrations to v6 defaults (55% sensitivity, Normal timing window, Android +120ms offset)
   let initSens = prefs.micSensitivity ?? 0.55;
+  let initStrict = prefs.micStrictness || 'normal';
+  let initOffset = prefs.micOffsetMs;
+  const migrationPatch = {};
+
   if (!prefs.micEngineV5 && initSens === 0.65) {
     initSens = 0.55;
-    library.updatePrefs({ micSensitivity: 0.55, micEngineV5: true });
+    migrationPatch.micSensitivity = 0.55;
+    migrationPatch.micEngineV5 = true;
   } else if (!prefs.micEngineV5) {
-    library.updatePrefs({ micEngineV5: true });
+    migrationPatch.micEngineV5 = true;
+  }
+
+  if (!prefs.micEngineV6) {
+    if (initStrict === 'easy') {
+      initStrict = 'normal';
+      migrationPatch.micStrictness = 'normal';
+    }
+    if (initOffset === null || initOffset === undefined || initOffset === 40) {
+      initOffset = getDefaultOffsetMs();
+      migrationPatch.micOffsetMs = initOffset;
+    }
+    migrationPatch.micEngineV6 = true;
+  }
+  if (initOffset === null || initOffset === undefined) {
+    initOffset = getDefaultOffsetMs();
+  }
+  if (Object.keys(migrationPatch).length > 0) {
+    library.updatePrefs(migrationPatch);
   }
 
   mic.setSensitivity(initSens);
   judge.configure({
     handMode: state.handMode,
-    offsetMs: prefs.micOffsetMs ?? 40,
-    strictness: prefs.micStrictness || 'easy',
+    offsetMs: initOffset,
+    strictness: initStrict,
   });
 
   dom.optGuideAudio.checked = synth.enabled;
@@ -1638,6 +1877,7 @@ async function boot() {
   dom.optSustainBars.checked = renderer.showSustainBars;
   dom.optColorByFinger.checked = renderer.colorByFinger;
   syncSegmentedButtons();
+  syncHandHudVisibility();
   syncMicSettingsUI();
   syncMicButtonUI();
 
@@ -1661,7 +1901,7 @@ async function boot() {
         window.location.reload();
       }
     });
-    navigator.serviceWorker.register('./sw.js?v=5')
+    navigator.serviceWorker.register('./sw.js?v=6')
       .then(reg => reg.update().catch(() => {}))
       .catch(() => {});
   }

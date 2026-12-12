@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { midiToFreq } from '../js/theory.js';
 import { compileScore } from '../js/scoreEngine.js';
 import {
+  computeLowBandRms,
   bassHarmonicScoreDb,
   evaluateTargetMidi,
   detectMonitorPitch,
@@ -9,23 +10,24 @@ import {
 import { RhythmJudge } from '../js/rhythmJudge.js';
 
 const SAMPLE_RATE = 48000;
-const FFT_SIZE = 8192;
+const FFT_SIZE = 4096; // Matches MicEngine low-latency 4096-sample main FFT
+const BASS_BUF_SIZE = 8192;
 const BIN_HZ = SAMPLE_RATE / FFT_SIZE;
 
 /**
- * In-place radix-2 Cooley-Tukey FFT so tests evaluate the exact same
- * frequency-bin representation Web Audio's AnalyserNode produces.
+ * In-place radix-2 Cooley-Tukey FFT evaluating the newest `FFT_SIZE` samples,
+ * matching Web Audio's 4096-sample AnalyserNode frequency representation.
  */
 function computeSpectrumDb(samples) {
   const n = FFT_SIZE;
+  const start = Math.max(0, samples.length - n);
   const re = new Float64Array(n);
   const im = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (n - 1)));
-    re[i] = (samples[i] || 0) * w;
+    re[i] = (samples[start + i] || 0) * w;
   }
 
-  // Bit-reversal permutation
   for (let i = 1, j = 0; i < n; i++) {
     let bit = n >> 1;
     for (; j & bit; bit >>= 1) j ^= bit;
@@ -61,7 +63,7 @@ function computeSpectrumDb(samples) {
   }
 
   const out = new Float32Array(n / 2);
-  const scale = n * 0.25; // Hann coherent amplitude scaling
+  const scale = n * 0.25;
   for (let i = 0; i < out.length; i++) {
     const mag = Math.hypot(re[i], im[i]) / scale;
     out[i] = 20 * Math.log10(Math.max(1e-6, mag));
@@ -72,16 +74,15 @@ function computeSpectrumDb(samples) {
 /**
  * Synthesize realistic acoustic upright piano audio (fundamental + inharmonic partials + room noise).
  */
-function synthUprightPiano(midis, { amp = 0.22, noiseAmp = 0.0008, detuneCents = 0 } = {}) {
-  const buf = new Float32Array(FFT_SIZE);
-  // Deterministic PRNG for repeatable tests
+function synthUprightPiano(midis, { amp = 0.22, noiseAmp = 0.0008, detuneCents = 0, len = BASS_BUF_SIZE } = {}) {
+  const buf = new Float32Array(len);
   let seed = 1337;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return (seed / 0xffffffff) * 2 - 1;
   };
 
-  for (let i = 0; i < FFT_SIZE; i++) {
+  for (let i = 0; i < len; i++) {
     buf[i] = rand() * noiseAmp;
   }
 
@@ -89,7 +90,6 @@ function synthUprightPiano(midis, { amp = 0.22, noiseAmp = 0.0008, detuneCents =
   for (const midi of midis) {
     const f0 = midiToFreq(midi) * Math.pow(2, detuneCents / 1200);
     const isBass = midi < 55;
-    // Upright piano bass strings have weak fundamental, stronger 2nd/3rd partials, and inharmonicity B
     const B = isBass ? 0.00032 : 0.00012;
     const weights = isBass
       ? [0.45, 0.85, 0.65, 0.35, 0.20]
@@ -100,7 +100,7 @@ function synthUprightPiano(midis, { amp = 0.22, noiseAmp = 0.0008, detuneCents =
       if (fk >= SAMPLE_RATE * 0.45) break;
       const w = weights[k - 1] * scale;
       const phase = k * 0.7;
-      for (let i = 0; i < FFT_SIZE; i++) {
+      for (let i = 0; i < len; i++) {
         buf[i] += w * Math.sin((2 * Math.PI * fk * i) / SAMPLE_RATE + phase);
       }
     }
@@ -126,8 +126,8 @@ function test(name, fn) {
 const quietRoom = synthUprightPiano([], { noiseAmp: 0.0008 });
 const quietSpec = computeSpectrumDb(quietRoom);
 
-test('Single acoustic upright notes match cleanly (even slightly detuned ±15 cents)', () => {
-  for (const midi of [60, 67, 78]) { // C4, G4, F#5
+test('Single acoustic upright notes match cleanly on 4096 FFT (detuned ±14 cents)', () => {
+  for (const midi of [48, 55, 60, 67, 78]) { // C3, G3, C4, G4, F#5
     const timeBuf = synthUprightPiano([midi], { detuneCents: 14 });
     const freqBuf = computeSpectrumDb(timeBuf);
     const deltaBuf = makeDeltaFromStrike(quietSpec, freqBuf);
@@ -138,51 +138,55 @@ test('Single acoustic upright notes match cleanly (even slightly detuned ±15 ce
   }
 });
 
-test('Wrong adjacent semitone key is rejected (F#4 does not trigger G4)', () => {
-  const timeBuf = synthUprightPiano([66]); // F#4 played
-  const freqBuf = computeSpectrumDb(timeBuf);
-  const deltaBuf = makeDeltaFromStrike(quietSpec, freqBuf);
-  const res = evaluateTargetMidi(67, { // G4 expected
-    freqBuf, deltaBuf, timeBuf, sampleRate: SAMPLE_RATE, binHz: BIN_HZ, hasGlobalAttack: true,
-  });
-  assert.equal(res.matched, false, 'F#4 should NOT falsely trigger G4');
+test('Wrong adjacent semitone keys are rejected across bass, lower-mid, and treble', () => {
+  const pairs = [
+    [36, 37], // C2 played -> C#2 expected
+    [55, 56], // G3 played -> G#3 expected
+    [59, 60], // B3 played -> C4 expected
+    [66, 67], // F#4 played -> G4 expected
+  ];
+  for (const [played, expected] of pairs) {
+    const timeBuf = synthUprightPiano([played]);
+    const freqBuf = computeSpectrumDb(timeBuf);
+    const deltaBuf = makeDeltaFromStrike(quietSpec, freqBuf);
+    const res = evaluateTargetMidi(expected, {
+      freqBuf, deltaBuf, timeBuf, sampleRate: SAMPLE_RATE, binHz: BIN_HZ, hasGlobalAttack: true,
+    });
+    assert.equal(res.matched, false, `Played MIDI ${played} must NOT falsely trigger MIDI ${expected}`);
+  }
 });
 
 test('Deep upright bass Goertzel discriminates C2 (65.4 Hz) from C#2 (69.3 Hz)', () => {
-  const timeBuf = synthUprightPiano([36]); // C2 played
+  const timeBuf = synthUprightPiano([36]);
   const freqBuf = computeSpectrumDb(timeBuf);
   const deltaBuf = makeDeltaFromStrike(quietSpec, freqBuf);
 
   const gC2 = bassHarmonicScoreDb(36, freqBuf, timeBuf, SAMPLE_RATE, BIN_HZ);
   const gCs2 = bassHarmonicScoreDb(37, freqBuf, timeBuf, SAMPLE_RATE, BIN_HZ);
-  assert.ok(gC2 > gCs2 + 12, `Bass harmonic Goertzel C2 (${gC2.toFixed(1)} dB) should clearly beat C#2 (${gCs2.toFixed(1)} dB)`);
+  assert.ok(gC2 > gCs2 + 12, `Bass Goertzel C2 (${gC2.toFixed(1)} dB) should beat C#2 (${gCs2.toFixed(1)} dB)`);
 
   const hitC2 = evaluateTargetMidi(36, {
     freqBuf, deltaBuf, timeBuf, sampleRate: SAMPLE_RATE, binHz: BIN_HZ, hasGlobalAttack: true,
   });
-  const hitCs2 = evaluateTargetMidi(37, {
-    freqBuf, deltaBuf, timeBuf, sampleRate: SAMPLE_RATE, binHz: BIN_HZ, hasGlobalAttack: true,
-  });
   assert.equal(hitC2.matched, true, `Expected C2 to match, got ${hitC2.reason}`);
-  assert.equal(hitCs2.matched, false, 'C2 should NOT trigger adjacent C#2');
 });
 
-test('Simultaneous two-hand chord (C3 + E4 + G4) matches every note independently', () => {
-  const chord = [48, 64, 67];
-  const timeBuf = synthUprightPiano(chord);
-  const freqBuf = computeSpectrumDb(timeBuf);
-  const deltaBuf = makeDeltaFromStrike(quietSpec, freqBuf);
-
-  for (const midi of chord) {
-    const res = evaluateTargetMidi(midi, {
-      freqBuf, deltaBuf, timeBuf, sampleRate: SAMPLE_RATE, binHz: BIN_HZ, hasGlobalAttack: true,
-    }, { chordPeers: chord.filter(m => m !== midi) });
-    assert.equal(res.matched, true, `Expected chord note ${midi} to match, got ${res.reason}`);
+test('Polyphonic one-hand chords (C4+E4+G4, C3+G3, C4+D4) & two-hand chords match every note', () => {
+  for (const chord of [[60, 64, 67], [48, 55], [60, 62], [48, 64, 67]]) {
+    const timeBuf = synthUprightPiano(chord);
+    const freqBuf = computeSpectrumDb(timeBuf);
+    const deltaBuf = makeDeltaFromStrike(quietSpec, freqBuf);
+    for (const midi of chord) {
+      const res = evaluateTargetMidi(midi, {
+        freqBuf, deltaBuf, timeBuf, sampleRate: SAMPLE_RATE, binHz: BIN_HZ, hasGlobalAttack: true,
+      }, { chordPeers: chord.filter(m => m !== midi) });
+      assert.equal(res.matched, true, `Expected chord [${chord}] note ${midi} to match, got ${res.reason}`);
+    }
   }
 });
 
 test('Octave-bleed guard: playing C3 alone does NOT falsely trigger C4', () => {
-  const timeBuf = synthUprightPiano([48]); // Only C3 struck
+  const timeBuf = synthUprightPiano([48]);
   const freqBuf = computeSpectrumDb(timeBuf);
   const deltaBuf = makeDeltaFromStrike(quietSpec, freqBuf);
 
@@ -192,23 +196,56 @@ test('Octave-bleed guard: playing C3 alone does NOT falsely trigger C4', () => {
   assert.equal(resC4.matched, false, 'C3 2nd harmonic must NOT falsely trigger C4');
 });
 
-test('Repeated notes require a fresh attack (ringing sustain alone does not double-trigger)', () => {
-  const timeBuf = synthUprightPiano([67]); // G4 still ringing steadily
-  const freqBuf = computeSpectrumDb(timeBuf);
-  const flatDelta = new Float32Array(freqBuf.length); // Zero upward jump
+test('Short-window spectral flux blocks early-struck sustained notes from bleeding into later beats', () => {
+  const bins = FFT_SIZE / 2;
+  const smoothFreq = new Float32Array(quietSpec);
+  const hist = Array.from({ length: 4 }, () => new Float32Array(quietSpec));
+  const onsetDelta = new Float32Array(bins);
+  let histIdx = 0;
 
-  const steady = evaluateTargetMidi(67, {
-    freqBuf, deltaBuf: flatDelta, timeBuf, sampleRate: SAMPLE_RATE, binHz: BIN_HZ,
-    hasGlobalAttack: false, hasStrongAttack: false,
-  }, { isRepeat: true, requireFreshAttack: true });
-  assert.equal(steady.matched, false, 'Steady ringing G4 must not re-trigger repeated G4');
+  const noteBuf = synthUprightPiano([60]);
+  const noteSpec = computeSpectrumDb(noteBuf);
 
-  const strikeDelta = makeDeltaFromStrike(quietSpec, freqBuf);
-  const restruck = evaluateTargetMidi(67, {
-    freqBuf, deltaBuf: strikeDelta, timeBuf, sampleRate: SAMPLE_RATE, binHz: BIN_HZ,
-    hasGlobalAttack: true, hasStrongAttack: true,
-  }, { isRepeat: true, requireFreshAttack: true });
-  assert.equal(restruck.matched, true, 'Freshly re-struck G4 should match repeated note');
+  // Strike C4 and hold steadily for 18 frames (~300ms at 60fps)
+  let matchedAtStrike = false;
+  let matchedWhileHeldLate = false;
+  for (let frame = 0; frame < 18; frame++) {
+    const oldest = hist[histIdx];
+    for (let i = 0; i < bins; i++) {
+      smoothFreq[i] = noteSpec[i];
+      const flux = Math.max(0, smoothFreq[i] - oldest[i]);
+      onsetDelta[i] = Math.max(onsetDelta[i] * Math.exp(-16.7 / 55), flux);
+    }
+    oldest.set(smoothFreq);
+    histIdx = (histIdx + 1) % 4;
+
+    const res = evaluateTargetMidi(60, {
+      freqBuf: smoothFreq,
+      deltaBuf: onsetDelta,
+      roomFloorBuf: quietSpec,
+      timeBuf: noteBuf,
+      sampleRate: SAMPLE_RATE,
+      binHz: BIN_HZ,
+      hasGlobalAttack: frame < 2,
+      hasStrongAttack: frame < 2,
+    });
+    if (frame === 1) matchedAtStrike = res.matched;
+    if (frame === 17) matchedWhileHeldLate = res.matched;
+  }
+
+  assert.equal(matchedAtStrike, true, 'Fresh strike should match immediately');
+  assert.equal(matchedWhileHeldLate, false, 'Note struck 300ms early and held must NOT trigger as fresh');
+});
+
+test('Low-band RMS for Sync calibration strongly rejects 3.4 kHz speaker clicks vs C4 piano strikes', () => {
+  const clickBuf = new Float32Array(2048);
+  for (let i = 0; i < clickBuf.length; i++) {
+    clickBuf[i] = 0.20 * Math.sin((2 * Math.PI * 3400 * i) / SAMPLE_RATE);
+  }
+  const pianoBuf = synthUprightPiano([60], { amp: 0.20, len: 2048 });
+  const clickLowRms = computeLowBandRms(clickBuf, SAMPLE_RATE, 384, 0);
+  const pianoLowRms = computeLowBandRms(pianoBuf, SAMPLE_RATE, 384, 0);
+  assert.ok(pianoLowRms > clickLowRms * 3.5, `Piano low-band (${pianoLowRms.toFixed(4)}) should crush 3.4kHz click (${clickLowRms.toFixed(4)})`);
 });
 
 test('Live Monitor pitch readout identifies upright bass C3 and treble G4 without octave jump', () => {
@@ -225,115 +262,201 @@ test('Live Monitor pitch readout identifies upright bass C3 and treble G4 withou
   assert.equal(monG4?.name, 'G4');
 });
 
-test('RhythmJudge applies +40ms latency offset, hand filter (RH only), and computes accuracy stats', () => {
+test('Per-hand independent judgment: LH Perfect and RH Good/Miss resolve independently', () => {
   const score = compileScore({
     format: 'nanaka-score',
     version: 1,
-    meta: { title: 'Judge Test', key: 'C', timeSig: '4/4', bpm: 60 }, // 1 beat = 1000ms
+    meta: { title: 'Per-Hand Test', key: 'C', timeSig: '4/4', bpm: 60 }, // 1 beat = 1000ms
     measures: [{
       number: 1,
       rh: [
-        { beat: 0, pitch: 'C4', dur: 1, finger: 1 },
-        { beat: 1, pitch: 'E4', dur: 1, finger: 3 },
-        { beat: 2, pitch: 'G4', dur: 1, finger: 5, arp: true },
+        { beat: 0, pitch: 'E4', dur: 1 },
+        { beat: 0, pitch: 'G4', dur: 1 },
+        { beat: 2, pitch: 'C4', dur: 1 },
+        { beat: 2, pitch: 'E4', dur: 1 },
+        { beat: 2, pitch: 'G4', dur: 1 },
       ],
       lh: [
-        { beat: 0, pitch: 'C3', dur: 2, finger: 5 },
+        { beat: 0, pitch: 'C3', dur: 1 },
+        { beat: 2, pitch: 'F3', dur: 1 },
       ],
     }],
   });
 
   const judge = new RhythmJudge();
-  judge.configure({ strictness: 'easy', offsetMs: 40, handMode: 'rh' });
+  judge.configure({ strictness: 'normal', offsetMs: 120, handMode: 'both' }); // Normal: ±75ms P, ±175ms G
 
-  // Beat 0.04s (+40ms real time) -> with +40ms offset compensation, error = 0ms -> PERFECT!
-  // Also C3 (LH) must be ignored because handMode === 'rh'.
-  const r1 = judge.evaluateMicFrame({
+  // Beat 0: LH C3 hits dead on time (currentBeat=0.165s, offset=120ms, eventAge=45ms -> err=0ms -> PERFECT)
+  //         RH E4 hits on time (PERFECT), but RH G4 hits at +120ms late (GOOD) -> RH chord must be GOOD (good > perfect)!
+  const f1 = judge.evaluateMicFrame({
     score,
-    currentBeat: 0.04,
+    currentBeat: 0.165,
     effectiveBpm: 60,
-    checkPitchFn: (midi) => ({ matched: midi === 60 || midi === 48, confidence: 0.95 }),
+    checkPitchFn: (midi) => (midi === 48 || midi === 64)
+      ? { matched: true, confidence: 0.95, eventAgeMs: 45 }
+      : { matched: false, confidence: 0, eventAgeMs: 0 },
   });
-  assert.equal(r1.hits.length, 1);
-  assert.equal(r1.hits[0].note.midi, 60);
-  assert.equal(r1.hits[0].quality, 'perfect');
+  // Only LH finalized on frame 1; RH MUST wait for G4 (no premature Perfect ripple!)
+  assert.equal(f1.handEvents.length, 1);
+  assert.equal(f1.handEvents[0].hand, 'lh');
+  assert.equal(f1.handEvents[0].quality, 'perfect');
 
-  // Beat 1.24s (+200ms after offset) -> within Easy GOOD (±280ms) -> GOOD!
-  const r2 = judge.evaluateMicFrame({
+  // Now G4 arrives late: currentBeat=0.285s -> deltaMs = +165ms, eventAge=45ms -> effective=+120ms (GOOD)
+  const f2 = judge.evaluateMicFrame({
     score,
-    currentBeat: 1.24,
+    currentBeat: 0.285,
     effectiveBpm: 60,
-    checkPitchFn: (midi) => ({ matched: midi === 64, confidence: 0.9 }),
+    checkPitchFn: (midi) => (midi === 67)
+      ? { matched: true, confidence: 0.9, eventAgeMs: 45 }
+      : { matched: false, confidence: 0, eventAgeMs: 0 },
   });
-  assert.equal(r2.hits.length, 1);
-  assert.equal(r2.hits[0].quality, 'good');
+  assert.equal(f2.handEvents.length, 1);
+  assert.equal(f2.handEvents[0].hand, 'rh');
+  assert.equal(f2.handEvents[0].quality, 'good', 'Good must take priority over Perfect in multi-note RH chord');
 
-  // Beat 2.40s (+360ms after offset) -> exceeds Easy GOOD (280 + 65 arp = 345ms) -> MISS!
-  const r3 = judge.evaluateMicFrame({
+  // Beat 2: LH F3 hits Perfect; RH hits C4 + E4 Perfect, but MISSES G4!
+  const f3 = judge.evaluateMicFrame({
     score,
-    currentBeat: 2.40,
+    currentBeat: 2.165,
     effectiveBpm: 60,
-    checkPitchFn: () => ({ matched: false, confidence: 0 }),
+    checkPitchFn: (midi) => (midi === 53 || midi === 60 || midi === 64)
+      ? { matched: true, confidence: 0.95, eventAgeMs: 45 }
+      : { matched: false, confidence: 0, eventAgeMs: 0 },
   });
-  assert.equal(r3.misses.length, 1);
+  // LH resolves Perfect immediately; RH stays pending waiting for G4
+  assert.equal(f3.handEvents.length, 1);
+  assert.equal(f3.handEvents[0].hand, 'lh');
+  assert.equal(f3.handEvents[0].quality, 'perfect');
+
+  // Past late cutoff + detection grace (2.0 + 0.120 + 0.175 + 0.075 = 2.37s) -> RH MUST resolve as MISS (miss > perfect)!
+  const f4 = judge.evaluateMicFrame({
+    score,
+    currentBeat: 2.38,
+    effectiveBpm: 60,
+    checkPitchFn: () => ({ matched: false, confidence: 0, eventAgeMs: 0 }),
+  });
+  assert.equal(f4.handEvents.length, 1);
+  assert.equal(f4.handEvents[0].hand, 'rh');
+  assert.equal(f4.handEvents[0].quality, 'miss', 'Miss must take priority over Perfect in multi-note RH chord');
+  assert.equal(f4.handEvents[0].missedNotes.length, 1);
+  assert.equal(f4.handEvents[0].missedNotes[0].midi, 67, 'Only unplayed G4 should be flagged as missedNote');
 
   const summary = judge.getSummary();
-  assert.equal(summary.total, 3);
-  assert.equal(summary.perfect, 1);
-  assert.equal(summary.good, 1);
-  assert.equal(summary.miss, 1);
-  assert.equal(summary.maxCombo, 2);
-  assert.equal(summary.accuracy, 57); // round((1 + 0.7) / 3 * 100)
+  assert.equal(summary.hands.lh.perfect, 2);
+  assert.equal(summary.hands.lh.good, 0);
+  assert.equal(summary.hands.lh.miss, 0);
+  assert.equal(summary.hands.rh.perfect, 0);
+  assert.equal(summary.hands.rh.good, 1);
+  assert.equal(summary.hands.rh.miss, 1);
+  assert.equal(summary.combo, 0, 'Miss resets combo');
+  assert.equal(summary.maxCombo, 3);
 });
 
-test('Zero false-positive hits across 2,000 frames of iPad room noise + 60/120/180 Hz A/C hum', () => {
+test('Symmetric early/late windows with high Xiaomi offset (+200ms) & late Good grace margin', () => {
+  const score = compileScore({
+    format: 'nanaka-score',
+    version: 1,
+    meta: { title: 'Symmetry Test', key: 'C', timeSig: '4/4', bpm: 60 },
+    measures: [{
+      number: 1,
+      rh: [
+        { beat: 0, pitch: 'C4', dur: 1 },
+        { beat: 2, pitch: 'E4', dur: 1 },
+      ],
+      lh: [],
+    }],
+  });
+
+  const judge = new RhythmJudge();
+  judge.configure({ strictness: 'normal', offsetMs: 200, handMode: 'rh' }); // ±75ms P, ±175ms G
+
+  // 1) Strike 210ms EARLY (before -175ms Good boundary!) -> must be REJECTED
+  // currentBeat = 0.035s -> adjusted = -0.165s (-165ms), minus eventAgeMs 45ms -> effective = -210ms (< -175ms)
+  const earlyRej = judge.evaluateMicFrame({
+    score,
+    currentBeat: 0.035,
+    effectiveBpm: 60,
+    checkPitchFn: (midi) => ({ matched: midi === 60, confidence: 0.95, eventAgeMs: 45 }),
+  });
+  assert.equal(earlyRej.handEvents.length, 0, 'Strike 210ms early must NOT count as a hit');
+
+  // 2) Strike 150ms LATE (inside +175ms Good!), detected 50ms later by FFT -> currentBeat = 0.400s
+  // adjusted = +200ms (past +175ms raw, inside +70ms detection grace!), effective = 200 - 50 = +150ms -> GOOD!
+  const lateGood = judge.evaluateMicFrame({
+    score,
+    currentBeat: 0.400,
+    effectiveBpm: 60,
+    checkPitchFn: (midi) => ({ matched: midi === 60, confidence: 0.95, eventAgeMs: 50 }),
+  });
+  assert.equal(lateGood.handEvents.length, 1, 'Valid +150ms late strike must be caught as GOOD, not cut off as MISS');
+  assert.equal(lateGood.handEvents[0].quality, 'good');
+
+  // 3) Strike 195ms LATE (outside +175ms Good!) -> currentBeat = 2.445s, adjusted = +245ms, effective = +195ms -> REJECTED!
+  const tooLateRej = judge.evaluateMicFrame({
+    score,
+    currentBeat: 2.440,
+    effectiveBpm: 60,
+    checkPitchFn: (midi) => ({ matched: midi === 64, confidence: 0.95, eventAgeMs: 45 }),
+  });
+  assert.equal(tooLateRej.handEvents.length, 0, 'Strike 195ms late must NOT be accepted as Good');
+
+  // Next frame past grace -> expires cleanly to MISS
+  const lateMiss = judge.evaluateMicFrame({
+    score,
+    currentBeat: 2.460,
+    effectiveBpm: 60,
+    checkPitchFn: () => ({ matched: false, confidence: 0, eventAgeMs: 0 }),
+  });
+  assert.equal(lateMiss.handEvents.length, 1);
+  assert.equal(lateMiss.handEvents[0].quality, 'miss');
+});
+
+test('Zero false-positive hits across 2,000 frames of room noise + 60/120/180/261.6 Hz hum on 4096 FFT', () => {
   const bins = FFT_SIZE / 2;
   const smoothPower = new Float32Array(bins).fill(Math.pow(10, -68 / 10));
   const smoothFreq = new Float32Array(bins).fill(-68);
-  const baselineFreq = new Float32Array(bins).fill(-68);
+  const hist = Array.from({ length: 4 }, () => new Float32Array(bins).fill(-68));
+  let histIdx = 0;
   const onsetDelta = new Float32Array(bins);
   const roomFloor = new Float32Array(bins).fill(-95);
 
-  // Deterministic PRNG simulating Rayleigh periodogram noise + steady room hum peaks
   let seed = 424242;
   const rand01 = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return Math.max(1e-8, seed / 0xffffffff);
   };
 
-  const humBins = [60, 120, 180, 240, 261.63].map(f => Math.round(f / BIN_HZ)); // includes hum right on Middle C!
+  const humBins = [60, 120, 180, 240, 261.63].map(f => Math.round(f / BIN_HZ));
 
   const stepNoiseFrame = (recordCalibration = false) => {
+    const oldest = hist[histIdx];
     for (let i = 0; i < bins; i++) {
-      // Pink-tilted room noise (-62 dBFS in bass tapering to -72 dBFS in treble) + Rayleigh variance
       const meanDb = -62 - 6 * Math.log10(1 + i / 40);
       let rawPow = Math.pow(10, meanDb / 10) * (-Math.log(rand01()));
       if (humBins.includes(i)) {
-        // Strong steady room fan / mains hum right on C4 (261.6 Hz) and harmonics!
         rawPow += Math.pow(10, -48 / 10);
       }
 
-      const smPow = smoothPower[i] * 0.52 + rawPow * 0.48;
+      const smPow = smoothPower[i] * 0.42 + rawPow * 0.58;
       smoothPower[i] = smPow;
       const smDb = 10 * Math.log10(Math.max(1e-12, smPow));
       smoothFreq[i] = smDb;
 
-      const baseDb = baselineFreq[i];
-      const rise = smDb - baseDb;
-      baselineFreq[i] = baseDb + rise * (rise > 5.5 ? 0.018 : 0.12);
-      onsetDelta[i] = Math.max(onsetDelta[i] * 0.83, Math.max(0, rise));
+      const flux = Math.max(0, smDb - oldest[i]);
+      onsetDelta[i] = Math.max(onsetDelta[i] * Math.exp(-16.7 / 55), flux);
 
       if (recordCalibration && smDb > roomFloor[i]) {
         roomFloor[i] = smDb;
       }
     }
+    oldest.set(smoothFreq);
+    histIdx = (histIdx + 1) % 4;
   };
 
-  // 45 frames (~0.75s) of quiet-room calibration
   for (let f = 0; f < 45; f++) stepNoiseFrame(true);
 
   let falseHits = 0;
-  const testMidis = [48, 55, 60, 64, 67, 72]; // C3, G3, C4 (on hum!), E4, G4, C5
+  const testMidis = [48, 55, 60, 64, 67, 72];
   const streaks = new Map();
 
   for (let frame = 0; frame < 2000; frame++) {
@@ -347,14 +470,13 @@ test('Zero false-positive hits across 2,000 frames of iPad room noise + 60/120/1
         binHz: BIN_HZ,
         hasGlobalAttack: false,
         hasStrongAttack: false,
-        sensitivityBias: -1.2, // Even at high 75% sensitivity!
+        sensitivityBias: -1.2,
       });
       const st = res.matched ? (streaks.get(midi) || 0) + 1 : 0;
       streaks.set(midi, st);
       if (st >= 2) falseHits++;
     }
 
-    // Monitor pitch must ALSO stay completely quiet (null) in room noise + hum!
     if (frame % 25 === 0) {
       const mon = detectMonitorPitch({
         freqBuf: smoothFreq,
@@ -369,4 +491,4 @@ test('Zero false-positive hits across 2,000 frames of iPad room noise + 60/120/1
   assert.equal(falseHits, 0, `Expected 0 false hits in 2000 noise frames, got ${falseHits}`);
 });
 
-console.log(`\nAll ${passed} upright-piano DSP & rhythm judgment tests passed!`);
+console.log(`\nAll ${passed} upright-piano DSP & per-hand rhythm judgment tests passed!`);
