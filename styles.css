@@ -1001,6 +1001,10 @@ button, input, select, textarea {
   margin: 0;
 }
 
+.finger-mirror-toggle {
+  margin: 2px 0 8px;
+}
+
 .swatch-grid {
   display: flex;
   flex-wrap: wrap;
@@ -1028,8 +1032,8 @@ button, input, select, textarea {
 }
 
 .swatch-dot {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -1037,6 +1041,14 @@ button, input, select, textarea {
   font-size: 10px;
   font-weight: 800;
   color: #FFFFFF;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.swatch-sub {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-muted);
 }
 
 .popover-footer {

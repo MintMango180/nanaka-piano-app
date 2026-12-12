@@ -11,14 +11,14 @@
  *   accidentals, ledger lines, chord second offsets, ties, tuplets, 8va/8vb, pedal
  */
 
-import { KEY_SIG_STEPS } from './theory.js?v=11';
+import { KEY_SIG_STEPS } from './theory.js?v=12';
 
 export const DEFAULT_FINGER_COLORS = {
-  1: { hex: '#003F88', label: 'Deep Navy' },
-  2: { hex: '#1E2124', label: 'Charcoal Ink' },
-  3: { hex: '#D94E00', label: 'Vivid Orange' },
-  4: { hex: '#009ED4', label: 'Bright Cyan' },
-  5: { hex: '#D6A100', label: 'Warm Yellow' },
+  1: { hex: '#48B8F0', label: 'Light Blue', outline: true },
+  2: { hex: '#0A2259', label: 'Dark Blue', outline: false },
+  3: { hex: '#F65E8A', label: 'Light Red', outline: true },
+  4: { hex: '#9A5E00', label: 'Dark Yellow', outline: false },
+  5: { hex: '#F4C800', label: 'Light Yellow', outline: true },
 };
 
 const THEME = {
@@ -30,15 +30,37 @@ const THEME = {
   barline: '#D4D7CE',
   loopTint: 'rgba(0, 158, 212, 0.06)',
   fallbackNote: '#4B5148',
-  missColor: '#E11D48',
+  missColor: '#848A81',
+  missCross: '#262925',
 };
 
-function hexToRgba(hex, alpha) {
+function hexToRgb(hex) {
   const clean = hex.replace('#', '');
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  };
+}
+
+function hexToRgba(hex, alpha) {
+  const { r, g, b } = hexToRgb(hex);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function darkenHex(hex, factor = 0.56) {
+  const { r, g, b } = hexToRgb(hex);
+  const toH = (v) => Math.max(0, Math.min(255, Math.round(v * factor))).toString(16).padStart(2, '0');
+  return `#${toH(r)}${toH(g)}${toH(b)}`;
+}
+
+export function relativeLuminance(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  const lin = (v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
 export class ScoreRenderer {
@@ -49,7 +71,8 @@ export class ScoreRenderer {
     this.showFingerDigits = true;
     this.showSustainBars = true;
     this.colorByFinger = true;
-    this.scoreSize = 'compact'; // 'compact' | 'medium' | 'large'
+    this.mirrorLhColors = true; // LH maps left->right (5..1 -> slots 1..5) so both hands share L->R gradient
+    this.scoreSize = 'compact'; // 'small' | 'compact' | 'medium' | 'large'
     this.lookaheadBeats = 7.5;
 
     // Active ripples & note judgment states
@@ -79,9 +102,19 @@ export class ScoreRenderer {
     this.noteStates.clear();
   }
 
+  getColorSlot(note) {
+    if (!note || !note.finger) return null;
+    return (this.mirrorLhColors && note.hand === 'lh') ? (6 - note.finger) : note.finger;
+  }
+
+  getNoteColorEntry(note) {
+    if (!this.colorByFinger || !note?.finger) return null;
+    const slot = this.getColorSlot(note);
+    return this.fingerColors[slot] || DEFAULT_FINGER_COLORS[slot] || null;
+  }
+
   getNoteColor(note) {
-    if (!this.colorByFinger || !note.finger) return THEME.fallbackNote;
-    return this.fingerColors[note.finger]?.hex || THEME.fallbackNote;
+    return this.getNoteColorEntry(note)?.hex || THEME.fallbackNote;
   }
 
   /**
@@ -102,7 +135,9 @@ export class ScoreRenderer {
     this.noteStates.set(note.id, { state: isPerfect ? 'hit' : 'good', time: nowSec });
     if (!isPerfect) return;
 
-    const color = this.getNoteColor(note);
+    const entry = this.getNoteColorEntry(note);
+    const rawColor = entry?.hex || THEME.fallbackNote;
+    const color = entry?.outline ? darkenHex(rawColor, 0.80) : rawColor;
     const base = {
       startBeat: note.startBeat,
       staff: note.staff,
@@ -117,7 +152,7 @@ export class ScoreRenderer {
   }
 
   triggerMiss(note, nowSec) {
-    // Miss marks the notehead miss-red without firing a distracting ripple
+    // Miss marks the notehead muted gray + crisp × without firing a distracting ripple
     this.noteStates.set(note.id, { state: 'miss', time: nowSec });
   }
 
@@ -435,22 +470,30 @@ export class ScoreRenderer {
         const endX = beatToX(n.holdEndBeat - 0.12);
         const barW = Math.max(10, endX - barStartX);
         const ny = this.staffStepToY(n.staff, n.staffStep);
-        const col = this.getNoteColor(n);
+        const entry = this.getNoteColorEntry(n);
+        const col = entry?.hex || THEME.fallbackNote;
+        const hasOutline = Boolean(entry?.outline);
+        const rimHex = hasOutline ? darkenHex(col, 0.56) : col;
         const st = this.noteStates.get(n.id);
         const handDimmed = this._activeHandMode !== 'both' && n.hand !== this._activeHandMode;
 
         // Soft upcoming bar
-        ctx.fillStyle = hexToRgba(col, handDimmed ? 0.06 : 0.16);
+        ctx.fillStyle = hexToRgba(col, handDimmed ? 0.06 : (hasOutline ? 0.22 : 0.16));
         ctx.beginPath();
         ctx.roundRect(barStartX, ny - barH / 2, barW, barH, barH / 2);
         ctx.fill();
+        if (hasOutline && !handDimmed) {
+          ctx.strokeStyle = hexToRgba(rimHex, 0.34);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
 
         // Active fill as note holds across the judgment line!
         if (!handDimmed && currentBeat > n.startBeat && (!st || st.state !== 'miss')) {
           const heldX = Math.min(barStartX + barW, judgeX);
           const heldW = Math.max(0, heldX - barStartX);
           if (heldW > 1) {
-            ctx.fillStyle = hexToRgba(col, 0.42);
+            ctx.fillStyle = hexToRgba(col, hasOutline ? 0.48 : 0.42);
             ctx.beginPath();
             ctx.roundRect(barStartX, ny - barH / 2, heldW, barH, barH / 2);
             ctx.fill();
@@ -458,7 +501,7 @@ export class ScoreRenderer {
         }
 
         // Crisp vertical release end-cap tick
-        ctx.strokeStyle = hexToRgba(col, handDimmed ? 0.18 : 0.58);
+        ctx.strokeStyle = hexToRgba(rimHex, handDimmed ? 0.18 : (hasOutline ? 0.72 : 0.58));
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(barStartX + barW, ny - barH * 0.65);
@@ -477,11 +520,13 @@ export class ScoreRenderer {
       const x1 = beatToX(n.startBeat) + spacing * 0.42;
       const x2 = beatToX(target.startBeat) - spacing * 0.42;
       const y = this.staffStepToY(n.staff, n.staffStep);
-      const col = this.getNoteColor(n);
+      const entry = this.getNoteColorEntry(n);
+      const col = entry?.hex || THEME.fallbackNote;
+      const arcHex = entry?.outline ? darkenHex(col, 0.72) : col;
       const curveDir = n.staffStep >= 0 ? -1 : 1;
       const arch = Math.max(10, Math.min(20, (x2 - x1) * 0.16));
 
-      ctx.strokeStyle = hexToRgba(col, 0.72);
+      ctx.strokeStyle = hexToRgba(arcHex, 0.76);
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(x1, y + curveDir * (spacing * 0.35));
@@ -512,7 +557,8 @@ export class ScoreRenderer {
 
       // Primary chord color (topmost finger for RH, bottommost for LH; individual noteheads still use own finger color!)
       const stemNote = ch.hand === 'rh' ? ch.notes[ch.notes.length - 1] : ch.notes[0];
-      const stemCol = this.resolveDrawColor(stemNote, currentBeat, nowSec);
+      const stemStyle = this.resolveNoteStyle(stemNote, currentBeat, nowSec);
+      const stemCol = stemStyle.stem;
 
       const stemX = ch.stemDir === 'up' ? cx + rx * 0.88 : cx - rx * 0.88;
       const stemBaseY = ch.stemDir === 'up' ? maxY : minY;
@@ -561,7 +607,8 @@ export class ScoreRenderer {
         const n = ch.notes[i];
         const ny = ys[i];
         const nx = cx + n.headOffsetX * (rx * 1.85);
-        const drawCol = this.resolveDrawColor(n, currentBeat, nowSec);
+        const style = this.resolveNoteStyle(n, currentBeat, nowSec);
+        const drawCol = style.fill;
 
         // Ledger lines
         this.drawLedgerLines(ctx, nx, n.staff, n.staffStep, rx * 1.55);
@@ -570,10 +617,16 @@ export class ScoreRenderer {
         if (n.displayAccidental) {
           const accText = n.isCourtesy ? `(${n.displayAccidental})` : n.displayAccidental;
           const accX = cx - rx * 1.75 - accOffsetStep * (spacing * 0.65);
-          ctx.fillStyle = drawCol;
           ctx.font = `600 ${Math.round(spacing * 1.05)}px "Times New Roman", Georgia, serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
+          if (style.outlined) {
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = style.rim;
+            ctx.strokeText(accText, accX, ny + 1);
+          }
+          ctx.fillStyle = drawCol;
           ctx.fillText(accText, accX, ny + 1);
           ctx.textBaseline = 'alphabetic';
           accOffsetStep++;
@@ -598,20 +651,49 @@ export class ScoreRenderer {
           ctx.ellipse(0, 0, rx * 1.2, ry * 1.02, 0, 0, Math.PI * 2);
           ctx.fillStyle = THEME.paper;
           ctx.fill();
+          if (style.outlined) {
+            ctx.strokeStyle = style.rim;
+            ctx.lineWidth = 4.2;
+            ctx.stroke();
+          }
           ctx.strokeStyle = drawCol;
-          ctx.lineWidth = 2.8;
+          ctx.lineWidth = 2.6;
           ctx.stroke();
         } else if (n.durationClass.hollow) {
           ctx.ellipse(0, 0, rx, ry, -0.28, 0, Math.PI * 2);
           ctx.fillStyle = THEME.paper;
           ctx.fill();
+          if (style.outlined) {
+            ctx.strokeStyle = style.rim;
+            ctx.lineWidth = 4.0;
+            ctx.stroke();
+          }
           ctx.strokeStyle = drawCol;
-          ctx.lineWidth = 2.6;
+          ctx.lineWidth = 2.5;
           ctx.stroke();
         } else {
           ctx.ellipse(0, 0, rx, ry, -0.28, 0, Math.PI * 2);
           ctx.fillStyle = drawCol;
           ctx.fill();
+          if (style.outlined) {
+            ctx.strokeStyle = style.rim;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        }
+
+        // Non-red Miss crisp × mark so missed notes never look like Light Red finger 3
+        if (style.isMiss) {
+          ctx.strokeStyle = THEME.missCross;
+          ctx.lineWidth = 2.0;
+          ctx.lineCap = 'round';
+          const s = rx * 0.72;
+          ctx.beginPath();
+          ctx.moveTo(-s, -s);
+          ctx.lineTo(s, s);
+          ctx.moveTo(s, -s);
+          ctx.lineTo(-s, s);
+          ctx.stroke();
         }
         ctx.restore();
 
@@ -620,16 +702,21 @@ export class ScoreRenderer {
           const isOnLine = Math.abs(n.staffStep) % 2 === 0;
           const dotY = isOnLine ? ny - spacing * 0.26 : ny;
           for (let d = 0; d < n.durationClass.dots; d++) {
-            ctx.fillStyle = drawCol;
             ctx.beginPath();
             ctx.arc(nx + rx * 1.45 + d * 6.5, dotY, Math.max(2.1, spacing * 0.12), 0, Math.PI * 2);
+            ctx.fillStyle = drawCol;
             ctx.fill();
+            if (style.outlined) {
+              ctx.strokeStyle = style.rim;
+              ctx.lineWidth = 0.9;
+              ctx.stroke();
+            }
           }
         }
 
         // Articulation marks
         if (n.articulation) {
-          this.drawArticulation(ctx, nx, ny, ch.stemDir, n.articulation, drawCol, spacing);
+          this.drawArticulation(ctx, nx, ny, ch.stemDir, n.articulation, style.stem, spacing);
         }
 
         // Dynamic marking (e.g. p, mf, f)
@@ -654,15 +741,19 @@ export class ScoreRenderer {
           const ordered = placeAbove ? fingerNotes : [...fingerNotes].reverse();
 
           ordered.forEach((n, idx) => {
-            const drawCol = this.resolveDrawColor(n, currentBeat, nowSec);
-            ctx.fillStyle = drawCol;
-            if (placeAbove) {
-              const anchorY = Math.min(minY - spacing * 0.9, ch.stemDir === 'up' ? stemTipY - 7 : minY - spacing * 0.95);
-              ctx.fillText(String(n.finger), cx, anchorY - idx * stepH);
-            } else {
-              const anchorY = Math.max(maxY + spacing * 1.25, ch.stemDir === 'down' ? stemTipY + fontSize + 5 : maxY + spacing * 1.25);
-              ctx.fillText(String(n.finger), cx, anchorY + idx * stepH);
+            const style = this.resolveNoteStyle(n, currentBeat, nowSec);
+            const ty = placeAbove
+              ? Math.min(minY - spacing * 0.9, ch.stemDir === 'up' ? stemTipY - 7 : minY - spacing * 0.95) - idx * stepH
+              : Math.max(maxY + spacing * 1.25, ch.stemDir === 'down' ? stemTipY + fontSize + 5 : maxY + spacing * 1.25) + idx * stepH;
+
+            if (style.outlined) {
+              ctx.lineJoin = 'round';
+              ctx.lineWidth = 2.4;
+              ctx.strokeStyle = style.rim;
+              ctx.strokeText(String(n.finger), cx, ty);
             }
+            ctx.fillStyle = style.fill;
+            ctx.fillText(String(n.finger), cx, ty);
           });
         }
       }
@@ -841,24 +932,49 @@ export class ScoreRenderer {
     ctx.restore();
   }
 
-  resolveDrawColor(note, currentBeat, nowSec) {
-    const base = this.getNoteColor(note);
+  resolveNoteStyle(note, currentBeat, nowSec) {
+    const entry = this.getNoteColorEntry(note);
+    const base = entry?.hex || THEME.fallbackNote;
+    const outlined = Boolean(entry?.outline);
+    const rimHex = outlined ? darkenHex(base, 0.56) : base;
+    const stemHex = outlined ? darkenHex(base, 0.74) : base;
+
+    const makeStyle = (alpha) => ({
+      fill: alpha < 1 ? hexToRgba(base, alpha) : base,
+      rim: alpha < 1 ? hexToRgba(rimHex, alpha) : rimHex,
+      stem: alpha < 1 ? hexToRgba(stemHex, alpha) : stemHex,
+      outlined,
+      isMiss: false,
+    });
+
     if (this._activeHandMode !== 'both' && note.hand !== this._activeHandMode) {
-      return hexToRgba(base, 0.22);
+      return makeStyle(0.22);
     }
     if (this._activePlayOriginBeat > 0 && note.startBeat < this._activePlayOriginBeat - 1e-4) {
-      return hexToRgba(base, 0.22);
+      return makeStyle(0.22);
     }
     const st = this.noteStates.get(note.id);
     if (st) {
-      if (st.state === 'miss') return THEME.missColor;
-      if (currentBeat > note.holdEndBeat + 0.15) return hexToRgba(base, 0.34);
-      return base;
+      if (st.state === 'miss') {
+        return {
+          fill: THEME.missColor,
+          rim: THEME.missColor,
+          stem: THEME.missColor,
+          outlined: false,
+          isMiss: true,
+        };
+      }
+      if (currentBeat > note.holdEndBeat + 0.15) return makeStyle(0.34);
+      return makeStyle(1);
     }
     if (currentBeat > note.endBeat + 0.25) {
-      return hexToRgba(base, 0.34);
+      return makeStyle(0.34);
     }
-    return base;
+    return makeStyle(1);
+  }
+
+  resolveDrawColor(note, currentBeat, nowSec) {
+    return this.resolveNoteStyle(note, currentBeat, nowSec).fill;
   }
 
   drawClef(ctx, clefType, x, midY, spacing, scale = 1) {

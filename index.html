@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -356,6 +356,10 @@
           <span class="popover-label">Finger Colors <span class="hint">(tap two to swap)</span></span>
           <button id="resetColorsBtn" class="mini-btn" type="button">Reset</button>
         </div>
+        <label class="toggle-item finger-mirror-toggle">
+          <input id="optMirrorLhColors" type="checkbox" checked />
+          <span>Left hand: same Left → Right order (5→1)</span>
+        </label>
         <div id="fingerSwatches" class="swatch-grid"></div>
       </div>
     </section>
@@ -364,6 +368,6 @@
     <div id="toast" class="toast hidden" role="status"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=11"></script>
+  <script type="module" src="./js/app.js?v=12"></script>
 </body>
 </html>

@@ -6,11 +6,16 @@
  * Gentle Audio Preview, Scrubber, Tap Test, and End-of-Song Completion Card.
  */
 
-import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js?v=11';
-import { ScoreLibrary } from './library.js?v=11';
-import { PianoSynth } from './synth.js?v=11';
-import { MicEngine } from './micEngine.js?v=11';
-import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=11';
+import {
+  ScoreRenderer,
+  DEFAULT_FINGER_COLORS,
+  darkenHex,
+  relativeLuminance,
+} from './renderer.js?v=12';
+import { ScoreLibrary } from './library.js?v=12';
+import { PianoSynth } from './synth.js?v=12';
+import { MicEngine } from './micEngine.js?v=12';
+import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=12';
 
 function getDefaultOffsetMs() {
   return /Android/i.test(navigator.userAgent || '') ? 120 : 40;
@@ -124,6 +129,7 @@ const dom = {
   optFingerDigits: document.getElementById('optFingerDigits'),
   optSustainBars: document.getElementById('optSustainBars'),
   optColorByFinger: document.getElementById('optColorByFinger'),
+  optMirrorLhColors: document.getElementById('optMirrorLhColors'),
   optTapTest: document.getElementById('optTapTest'),
   fingerSwatches: document.getElementById('fingerSwatches'),
   resetColorsBtn: document.getElementById('resetColorsBtn'),
@@ -1381,28 +1387,36 @@ function downloadJson(obj, filename) {
    ========================================================================== */
 
 function renderFingerSwatches() {
-  const colors = library.getPrefs().fingerColors;
+  const prefs = library.getPrefs();
+  const colors = prefs.fingerColors;
+  const mirrored = prefs.mirrorLhColors !== false;
   dom.fingerSwatches.innerHTML = '';
 
-  for (let f = 1; f <= 5; f++) {
-    const info = colors[f] || DEFAULT_FINGER_COLORS[f];
+  for (let slot = 1; slot <= 5; slot++) {
+    const info = colors[slot] || DEFAULT_FINGER_COLORS[slot];
+    const dotText = relativeLuminance(info.hex) > 0.28 ? '#262925' : '#FFFFFF';
+    const dotBorder = info.outline ? `2px solid ${darkenHex(info.hex, 0.56)}` : 'none';
+    const lhFinger = mirrored ? (6 - slot) : slot;
+    const mappingTag = mirrored ? `R${slot}·L${lhFinger}` : `R${slot}·L${slot}`;
+
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `swatch-pill${state.swapFingerSelection === f ? ' selected' : ''}`;
+    btn.className = `swatch-pill${state.swapFingerSelection === slot ? ' selected' : ''}`;
     btn.innerHTML = `
-      <span class="swatch-dot" style="background:${info.hex}">${f}</span>
+      <span class="swatch-dot" style="background:${info.hex};color:${dotText};border:${dotBorder}">${slot}</span>
       <span>${escapeHtml(info.label)}</span>
+      <span class="swatch-sub">${mappingTag}</span>
     `;
     btn.addEventListener('click', () => {
       if (state.swapFingerSelection === null) {
-        state.swapFingerSelection = f;
-      } else if (state.swapFingerSelection === f) {
+        state.swapFingerSelection = slot;
+      } else if (state.swapFingerSelection === slot) {
         state.swapFingerSelection = null;
       } else {
         const next = structuredClone(library.getPrefs().fingerColors);
         const tmp = next[state.swapFingerSelection];
-        next[state.swapFingerSelection] = next[f];
-        next[f] = tmp;
+        next[state.swapFingerSelection] = next[slot];
+        next[slot] = tmp;
         library.updatePrefs({ fingerColors: next });
         renderer.setFingerColors(next);
         state.swapFingerSelection = null;
@@ -1686,6 +1700,12 @@ function bindEvents() {
     library.updatePrefs({ colorByFinger: renderer.colorByFinger });
   });
 
+  dom.optMirrorLhColors.addEventListener('change', () => {
+    renderer.mirrorLhColors = dom.optMirrorLhColors.checked;
+    library.updatePrefs({ mirrorLhColors: renderer.mirrorLhColors });
+    renderFingerSwatches();
+  });
+
   dom.optTapTest.addEventListener('change', () => {
     setTapTestMode(dom.optTapTest.checked);
   });
@@ -1697,7 +1717,9 @@ function bindEvents() {
 
   dom.resetColorsBtn.addEventListener('click', () => {
     const fresh = structuredClone(DEFAULT_FINGER_COLORS);
-    library.updatePrefs({ fingerColors: fresh });
+    renderer.mirrorLhColors = true;
+    dom.optMirrorLhColors.checked = true;
+    library.updatePrefs({ fingerColors: fresh, mirrorLhColors: true });
     renderer.setFingerColors(fresh);
     state.swapFingerSelection = null;
     renderFingerSwatches();
@@ -1874,30 +1896,26 @@ function setTapTestMode(enabled) {
    ========================================================================== */
 
 async function boot() {
-  // Self-heal if an installed PWA ever loaded stale cached HTML against new v11 JS
-  if (!dom.hudHands || !dom.micSyncBtn || !dom.tempoMinusBtn) {
+  // Self-heal if an installed PWA ever loaded stale cached HTML against new v12 JS
+  if (!dom.hudHands || !dom.micSyncBtn || !dom.tempoMinusBtn || !dom.optMirrorLhColors) {
     window.location.reload();
     return;
   }
 
-  const prefs = library.getPrefs();
-  renderer.setFingerColors(prefs.fingerColors);
-  renderer.showFingerDigits = prefs.showFingerDigits;
-  renderer.showSustainBars = prefs.showSustainBars;
-  renderer.colorByFinger = prefs.colorByFinger;
-  renderer.scoreSize = prefs.scoreSize || 'compact';
+  let prefs = library.getPrefs();
+  const migrationPatch = {};
 
-  synth.enabled = prefs.guideAudio;
-  synth.metronomeEnabled = prefs.metronome;
-  state.tempoScale = prefs.tempoScale || 1.0;
-  state.countInBeats = prefs.countInBeats ?? 5;
-  state.handMode = prefs.handMode || 'both';
+  // One-time migration to v12 colorblind-safe High Separation palette (outlines on 1/3/5 + LH L->R order)
+  if (!prefs.fingerPaletteV12) {
+    migrationPatch.fingerColors = structuredClone(DEFAULT_FINGER_COLORS);
+    migrationPatch.mirrorLhColors = true;
+    migrationPatch.fingerPaletteV12 = true;
+  }
 
   // One-time migrations to v6 defaults (55% sensitivity, Normal timing window, Android +120ms offset)
   let initSens = prefs.micSensitivity ?? 0.55;
   let initStrict = prefs.micStrictness || 'normal';
   let initOffset = prefs.micOffsetMs;
-  const migrationPatch = {};
 
   if (!prefs.micEngineV5 && initSens === 0.65) {
     initSens = 0.55;
@@ -1922,8 +1940,21 @@ async function boot() {
     initOffset = getDefaultOffsetMs();
   }
   if (Object.keys(migrationPatch).length > 0) {
-    library.updatePrefs(migrationPatch);
+    prefs = library.updatePrefs(migrationPatch);
   }
+
+  renderer.setFingerColors(prefs.fingerColors);
+  renderer.mirrorLhColors = prefs.mirrorLhColors !== false;
+  renderer.showFingerDigits = prefs.showFingerDigits;
+  renderer.showSustainBars = prefs.showSustainBars;
+  renderer.colorByFinger = prefs.colorByFinger;
+  renderer.scoreSize = prefs.scoreSize || 'compact';
+
+  synth.enabled = prefs.guideAudio;
+  synth.metronomeEnabled = prefs.metronome;
+  state.tempoScale = prefs.tempoScale || 1.0;
+  state.countInBeats = prefs.countInBeats ?? 5;
+  state.handMode = prefs.handMode || 'both';
 
   mic.setSensitivity(initSens);
   judge.configure({
@@ -1937,6 +1968,7 @@ async function boot() {
   dom.optFingerDigits.checked = renderer.showFingerDigits;
   dom.optSustainBars.checked = renderer.showSustainBars;
   dom.optColorByFinger.checked = renderer.colorByFinger;
+  dom.optMirrorLhColors.checked = renderer.mirrorLhColors;
   syncSegmentedButtons();
   syncHandHudVisibility();
   syncMicSettingsUI();
@@ -1962,7 +1994,7 @@ async function boot() {
         window.location.reload();
       }
     });
-    navigator.serviceWorker.register('./sw.js?v=11')
+    navigator.serviceWorker.register('./sw.js?v=12')
       .then(reg => reg.update().catch(() => {}))
       .catch(() => {});
   }

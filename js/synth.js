@@ -3,7 +3,7 @@
  * Designed for iPad Safari / tablet PWAs (unlocks cleanly on first user tap).
  */
 
-import { midiToFreq } from './theory.js?v=11';
+import { midiToFreq } from './theory.js?v=12';
 
 export class PianoSynth {
   constructor() {
