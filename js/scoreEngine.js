@@ -15,7 +15,7 @@ import {
   parseTimeSig,
   getBeamBoundaries,
   classifyNoteDuration,
-} from './theory.js?v=6';
+} from './theory.js?v=7';
 
 /**
  * Convert legacy keycraft-piano flat JSON format into nanaka-score v1.

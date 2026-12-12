@@ -11,7 +11,7 @@
  *   accidentals, ledger lines, chord second offsets, ties, tuplets, 8va/8vb, pedal
  */
 
-import { KEY_SIG_STEPS } from './theory.js?v=6';
+import { KEY_SIG_STEPS } from './theory.js?v=7';
 
 export const DEFAULT_FINGER_COLORS = {
   1: { hex: '#003F88', label: 'Deep Navy' },
@@ -115,6 +115,13 @@ export class ScoreRenderer {
   }
 
   /**
+   * Force backing-store re-check after Android PWA visibility/orientation changes.
+   */
+  invalidateSize() {
+    this._forceResize = true;
+  }
+
+  /**
    * Render one frame of the scrolling score.
    */
   render(score, currentBeat, nowSec, dt, options = {}) {
@@ -122,19 +129,27 @@ export class ScoreRenderer {
     this._activePlayOriginBeat = playOriginBeat;
     this._activeHandMode = handMode;
     const canvas = this.canvas;
-    const rect = canvas.getBoundingClientRect();
+    const stageEl = canvas.parentElement || canvas;
+    const rect = stageEl.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const W = Math.max(320, Math.floor(rect.width));
-    const H = Math.max(240, Math.floor(rect.height));
+    const W = Math.max(320, Math.floor(rect.width || window.innerWidth || 800));
+    const H = Math.max(240, Math.floor(rect.height || window.innerHeight * 0.7 || 500));
 
-    if (canvas.width !== W * dpr || canvas.height !== H * dpr) {
-      canvas.width = W * dpr;
-      canvas.height = H * dpr;
+    // Exact integer backing dimensions prevent fractional-DPR (e.g. 1.75x on Xiaomi Pad)
+    // from triggering a full GPU canvas wipe & reallocation on every animation frame!
+    const targetW = Math.max(1, Math.round(W * dpr));
+    const targetH = Math.max(1, Math.round(H * dpr));
+    if (this._forceResize || canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      this._forceResize = false;
     }
 
+    const scaleX = targetW / W;
+    const scaleY = targetH / H;
     const ctx = this.ctx;
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     ctx.save();
-    ctx.scale(dpr, dpr);
 
     // Paper background
     ctx.fillStyle = THEME.paper;

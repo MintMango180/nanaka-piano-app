@@ -13,7 +13,7 @@
   --ink-muted: #6B7268;
   --ink-faint: #9EA39A;
   --perfect: #059669;
-  --good: #0284C7;
+  --good: #CA8A00;
   --miss: #E11D48;
   --accent: #003F88;
   --radius: 12px;
@@ -55,17 +55,17 @@ button, input, select, textarea {
 }
 
 /* ==========================================================================
-   App Shell (100dvh, zero scroll, tablet safe-area aware)
+   App Shell (fixed inset for rock-solid Android/Xiaomi standalone PWA height)
    ========================================================================== */
 
 .app-shell {
   display: flex;
   flex-direction: column;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  position: relative;
   overflow: hidden;
 }
 
@@ -273,9 +273,12 @@ button, input, select, textarea {
 }
 
 #scoreCanvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 .tap-badge {

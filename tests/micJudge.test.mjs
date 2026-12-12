@@ -284,10 +284,10 @@ test('Per-hand independent judgment: LH Perfect and RH Good/Miss resolve indepen
   });
 
   const judge = new RhythmJudge();
-  judge.configure({ strictness: 'normal', offsetMs: 120, handMode: 'both' }); // Normal: ±75ms P, ±175ms G
+  judge.configure({ strictness: 'normal', offsetMs: 120, handMode: 'both' }); // Normal: ±95ms P, ±265ms G
 
   // Beat 0: LH C3 hits dead on time (currentBeat=0.165s, offset=120ms, eventAge=45ms -> err=0ms -> PERFECT)
-  //         RH E4 hits on time (PERFECT), but RH G4 hits at +120ms late (GOOD) -> RH chord must be GOOD (good > perfect)!
+  //         RH E4 hits on time (PERFECT), but RH G4 hits at +140ms late (GOOD) -> RH chord must be GOOD (good > perfect)!
   const f1 = judge.evaluateMicFrame({
     score,
     currentBeat: 0.165,
@@ -301,10 +301,10 @@ test('Per-hand independent judgment: LH Perfect and RH Good/Miss resolve indepen
   assert.equal(f1.handEvents[0].hand, 'lh');
   assert.equal(f1.handEvents[0].quality, 'perfect');
 
-  // Now G4 arrives late: currentBeat=0.285s -> deltaMs = +165ms, eventAge=45ms -> effective=+120ms (GOOD)
+  // Now G4 arrives late: currentBeat=0.305s -> deltaMs = +185ms, eventAge=45ms -> effective=+140ms (GOOD)
   const f2 = judge.evaluateMicFrame({
     score,
-    currentBeat: 0.285,
+    currentBeat: 0.305,
     effectiveBpm: 60,
     checkPitchFn: (midi) => (midi === 67)
       ? { matched: true, confidence: 0.9, eventAgeMs: 45 }
@@ -328,10 +328,10 @@ test('Per-hand independent judgment: LH Perfect and RH Good/Miss resolve indepen
   assert.equal(f3.handEvents[0].hand, 'lh');
   assert.equal(f3.handEvents[0].quality, 'perfect');
 
-  // Past late cutoff + detection grace (2.0 + 0.120 + 0.175 + 0.075 = 2.37s) -> RH MUST resolve as MISS (miss > perfect)!
+  // Past late cutoff + detection grace (2.0 + 0.120 + 0.265 + 0.070 = 2.455s) -> RH MUST resolve as MISS (miss > perfect)!
   const f4 = judge.evaluateMicFrame({
     score,
-    currentBeat: 2.38,
+    currentBeat: 2.47,
     effectiveBpm: 60,
     checkPitchFn: () => ({ matched: false, confidence: 0, eventAgeMs: 0 }),
   });
@@ -368,42 +368,42 @@ test('Symmetric early/late windows with high Xiaomi offset (+200ms) & late Good 
   });
 
   const judge = new RhythmJudge();
-  judge.configure({ strictness: 'normal', offsetMs: 200, handMode: 'rh' }); // ±75ms P, ±175ms G
+  judge.configure({ strictness: 'normal', offsetMs: 200, handMode: 'rh' }); // ±95ms P, ±265ms G
 
-  // 1) Strike 210ms EARLY (before -175ms Good boundary!) -> must be REJECTED
-  // currentBeat = 0.035s -> adjusted = -0.165s (-165ms), minus eventAgeMs 45ms -> effective = -210ms (< -175ms)
+  // 1) Strike 295ms EARLY (before -265ms Good boundary!) -> must be REJECTED
+  // currentBeat = -0.05s -> adjusted = -0.25s (-250ms), minus eventAgeMs 45ms -> effective = -295ms (< -265ms)
   const earlyRej = judge.evaluateMicFrame({
     score,
-    currentBeat: 0.035,
+    currentBeat: -0.05,
     effectiveBpm: 60,
     checkPitchFn: (midi) => ({ matched: midi === 60, confidence: 0.95, eventAgeMs: 45 }),
   });
-  assert.equal(earlyRej.handEvents.length, 0, 'Strike 210ms early must NOT count as a hit');
+  assert.equal(earlyRej.handEvents.length, 0, 'Strike 295ms early must NOT count as a hit');
 
-  // 2) Strike 150ms LATE (inside +175ms Good!), detected 50ms later by FFT -> currentBeat = 0.400s
-  // adjusted = +200ms (past +175ms raw, inside +70ms detection grace!), effective = 200 - 50 = +150ms -> GOOD!
+  // 2) Strike 240ms LATE (inside +265ms Good!), detected 50ms later by FFT -> currentBeat = 0.490s
+  // adjusted = +290ms (past +265ms raw, inside +70ms detection grace!), effective = 290 - 50 = +240ms -> GOOD!
   const lateGood = judge.evaluateMicFrame({
     score,
-    currentBeat: 0.400,
+    currentBeat: 0.490,
     effectiveBpm: 60,
     checkPitchFn: (midi) => ({ matched: midi === 60, confidence: 0.95, eventAgeMs: 50 }),
   });
-  assert.equal(lateGood.handEvents.length, 1, 'Valid +150ms late strike must be caught as GOOD, not cut off as MISS');
+  assert.equal(lateGood.handEvents.length, 1, 'Valid +240ms late strike must be caught as GOOD, not cut off as MISS');
   assert.equal(lateGood.handEvents[0].quality, 'good');
 
-  // 3) Strike 195ms LATE (outside +175ms Good!) -> currentBeat = 2.445s, adjusted = +245ms, effective = +195ms -> REJECTED!
+  // 3) Strike 285ms LATE (outside +265ms Good!) -> currentBeat = 2.530s, adjusted = +330ms, effective = +285ms -> REJECTED!
   const tooLateRej = judge.evaluateMicFrame({
     score,
-    currentBeat: 2.440,
+    currentBeat: 2.530,
     effectiveBpm: 60,
     checkPitchFn: (midi) => ({ matched: midi === 64, confidence: 0.95, eventAgeMs: 45 }),
   });
-  assert.equal(tooLateRej.handEvents.length, 0, 'Strike 195ms late must NOT be accepted as Good');
+  assert.equal(tooLateRej.handEvents.length, 0, 'Strike 285ms late must NOT be accepted as Good');
 
-  // Next frame past grace -> expires cleanly to MISS
+  // Next frame past grace (2.0 + 0.200 + 0.265 + 0.070 = 2.535s) -> expires cleanly to MISS
   const lateMiss = judge.evaluateMicFrame({
     score,
-    currentBeat: 2.460,
+    currentBeat: 2.550,
     effectiveBpm: 60,
     checkPitchFn: () => ({ matched: false, confidence: 0, eventAgeMs: 0 }),
   });

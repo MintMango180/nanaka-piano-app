@@ -14,18 +14,18 @@
 export const STRICTNESS_PRESETS = {
   strict: {
     label: 'Strict',
-    perfectMs: 50,
-    goodMs: 130,
+    perfectMs: 65,
+    goodMs: 190,
   },
   normal: {
     label: 'Normal',
-    perfectMs: 75,
-    goodMs: 175,
+    perfectMs: 95,
+    goodMs: 265,
   },
   easy: {
     label: 'Easy',
-    perfectMs: 110,
-    goodMs: 220,
+    perfectMs: 130,
+    goodMs: 340,
   },
 };
 
@@ -228,8 +228,10 @@ export class RhythmJudge {
     // Subtract hardware/acoustic latency so playing strictly on the beat aligns with 0 ms error
     const adjustedBeat = currentBeat - (this.offsetMs / 1000) * beatsPerSec;
 
-    // Don't start judging while still inside the count-in
-    if (adjustedBeat < playOriginBeat - 0.18) {
+    // Don't start judging while still inside the count-in (allow full early Good window on beat 0)
+    const { goodMs: baseGoodMs } = this.getWindowsMs(null);
+    const maxEarlyBeats = Math.min(0.48, ((baseGoodMs + 60) / 1000) * beatsPerSec);
+    if (adjustedBeat < playOriginBeat - maxEarlyBeats) {
       return { handEvents, hits, misses };
     }
 
