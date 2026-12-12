@@ -1,0 +1,977 @@
+/**
+ * Zen Concert v4 High-DPI Canvas Score Renderer.
+ *
+ * Visual principles:
+ * - Extra-large full-height scrolling grand staff (no keyboard strip)
+ * - Fixed judgment line (判定ライン) on the left; notes scroll right -> left
+ * - Colorblind-safe 5-finger palette (customizable) + bold 1–5 digits
+ * - Crisp double concentric ripples (波紋) + 110ms clicky notehead snap
+ * - Smooth sustain duration bars (伸ばし表示) with release end-cap ticks
+ * - Standard piano engraving: key signatures, time signatures, beaming,
+ *   accidentals, ledger lines, chord second offsets, ties, tuplets, 8va/8vb, pedal
+ */
+
+import { KEY_SIG_STEPS } from './theory.js';
+
+export const DEFAULT_FINGER_COLORS = {
+  1: { hex: '#003F88', label: 'Deep Navy' },
+  2: { hex: '#1E2124', label: 'Charcoal Ink' },
+  3: { hex: '#D94E00', label: 'Vivid Orange' },
+  4: { hex: '#009ED4', label: 'Bright Cyan' },
+  5: { hex: '#D6A100', label: 'Warm Yellow' },
+};
+
+const THEME = {
+  paper: '#F4F3EF',
+  ink: '#262925',
+  inkMuted: '#6B7268',
+  inkLight: '#9EA39A',
+  staffLine: '#C4C6BE',
+  barline: '#D4D7CE',
+  loopTint: 'rgba(0, 158, 212, 0.06)',
+  fallbackNote: '#4B5148',
+  missColor: '#E11D48',
+};
+
+function hexToRgba(hex, alpha) {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export class ScoreRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.fingerColors = structuredClone(DEFAULT_FINGER_COLORS);
+    this.showFingerDigits = true;
+    this.showSustainBars = true;
+    this.colorByFinger = true;
+    this.lookaheadBeats = 5.5;
+
+    // Active ripples & note judgment states
+    this.ripples = [];
+    this.noteStates = new Map(); // noteId -> { state: 'hit'|'good'|'miss', time: sec }
+
+    // Computed layout metrics (updated every frame for pointer hit-testing / ripples)
+    this.metrics = {
+      W: 800,
+      H: 500,
+      spacing: 22,
+      trebleMidY: 160,
+      bassMidY: 340,
+      judgeX: 200,
+      pxPerBeat: 120,
+      clipLeft: 130,
+      rightX: 770,
+    };
+  }
+
+  setFingerColors(palette) {
+    this.fingerColors = structuredClone(palette);
+  }
+
+  resetFeedback() {
+    this.ripples.length = 0;
+    this.noteStates.clear();
+  }
+
+  getNoteColor(note) {
+    if (!this.colorByFinger || !note.finger) return THEME.fallbackNote;
+    return this.fingerColors[note.finger]?.hex || THEME.fallbackNote;
+  }
+
+  /**
+   * Convert a note's staff & staffStep to canvas Y coordinate.
+   * Each staffStep = 0.5 * spacing; positive step = higher pitch = smaller Y.
+   */
+  staffStepToY(staff, staffStep) {
+    const midY = staff === 'treble' ? this.metrics.trebleMidY : this.metrics.bassMidY;
+    return midY - staffStep * (this.metrics.spacing * 0.5);
+  }
+
+  /**
+   * Trigger tactile concentric 波紋 ripple at the judgment line for a note.
+   */
+  triggerHit(note, nowSec, quality = 'perfect') {
+    const color = this.getNoteColor(note);
+    const y = this.staffStepToY(note.staff, note.staffStep);
+    const x = this.metrics.judgeX;
+
+    this.noteStates.set(note.id, { state: quality === 'good' ? 'good' : 'hit', time: nowSec });
+    this.ripples.push({ x, y, color, age: 0, maxAge: 0.38, maxR: 32, width: 2.6 });
+    this.ripples.push({ x, y, color, age: -0.055, maxAge: 0.46, maxR: 48, width: 1.4 });
+  }
+
+  triggerMiss(note, nowSec) {
+    const y = this.staffStepToY(note.staff, note.staffStep);
+    const x = this.metrics.judgeX;
+
+    this.noteStates.set(note.id, { state: 'miss', time: nowSec });
+    this.ripples.push({ x, y, color: THEME.missColor, age: 0, maxAge: 0.30, maxR: 22, width: 2.0 });
+  }
+
+  /**
+   * Render one frame of the scrolling score.
+   */
+  render(score, currentBeat, nowSec, dt, options = {}) {
+    const { loopRange = null, countInBeats = 0 } = options;
+    const canvas = this.canvas;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.max(320, Math.floor(rect.width));
+    const H = Math.max(240, Math.floor(rect.height));
+
+    if (canvas.width !== W * dpr || canvas.height !== H * dpr) {
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+    }
+
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // Paper background
+    ctx.fillStyle = THEME.paper;
+    ctx.fillRect(0, 0, W, H);
+
+    if (!score) {
+      ctx.fillStyle = THEME.inkMuted;
+      ctx.font = '500 16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Select or import a score from the library', W / 2, H / 2);
+      ctx.restore();
+      return;
+    }
+
+    // Active measure at playhead determines fixed left-side clef, key sig, and time sig
+    const activeMeasure = score.getMeasureAtBeat(Math.max(0, currentBeat)) || score.measures[0];
+
+    // === Extra-large vertical layout (zero keyboard strip!) ===
+    const topPad = 14;
+    const bottomPad = 16;
+    const usableH = H - topPad - bottomPad;
+    const spacing = Math.max(15, Math.min(28, usableH * 0.068));
+
+    // Grand staff centers with generous middle space for C4 & finger digits
+    const trebleMidY = topPad + usableH * 0.285;
+    const bassMidY = topPad + usableH * 0.715;
+    const trebleTop = trebleMidY - 2 * spacing;
+    const trebleBottom = trebleMidY + 2 * spacing;
+    const bassTop = bassMidY - 2 * spacing;
+    const bassBottom = bassMidY + 2 * spacing;
+
+    const leftX = Math.max(20, Math.min(36, W * 0.03));
+    const rightX = W - Math.max(18, Math.min(30, W * 0.025));
+
+    // Calculate fixed left header width dynamically from key signature count
+    const keyCount = activeMeasure.key.count;
+    const clefWidth = Math.max(40, spacing * 2.1);
+    const keySigWidth = keyCount > 0 ? keyCount * (spacing * 0.62) + 10 : 6;
+    const timeSigWidth = Math.max(28, spacing * 1.35);
+    const headerEndX = leftX + clefWidth + keySigWidth + timeSigWidth + 10;
+
+    // Fixed judgment line (判定ライン) positioned cleanly right of the header
+    const judgeX = Math.max(headerEndX + 26, Math.min(W * 0.27, headerEndX + 70));
+    const clipLeft = headerEndX + 4;
+
+    // Generous lookahead scaled for tablet widths
+    const lookahead = W < 640 ? 4.0 : this.lookaheadBeats;
+    const pxPerBeat = (rightX - judgeX) / lookahead;
+
+    this.metrics = {
+      W, H, spacing, trebleMidY, bassMidY,
+      trebleTop, trebleBottom, bassTop, bassBottom,
+      judgeX, pxPerBeat, clipLeft, rightX,
+    };
+
+    // === Draw full-width grand staff lines ===
+    ctx.strokeStyle = THEME.staffLine;
+    ctx.lineWidth = 1.35;
+    for (let i = -2; i <= 2; i++) {
+      const ty = trebleMidY + i * spacing;
+      ctx.beginPath();
+      ctx.moveTo(leftX, ty);
+      ctx.lineTo(rightX, ty);
+      ctx.stroke();
+
+      const by = bassMidY + i * spacing;
+      ctx.beginPath();
+      ctx.moveTo(leftX, by);
+      ctx.lineTo(rightX, by);
+      ctx.stroke();
+    }
+
+    // Left vertical brace & subtle curved bracket
+    ctx.strokeStyle = THEME.inkLight;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(leftX, trebleTop);
+    ctx.lineTo(leftX, bassBottom);
+    ctx.stroke();
+
+    // === Draw Fixed Left Header: Clefs, Key Signature, Time Signature ===
+    this.drawClef(ctx, activeMeasure.clef.rh, leftX + 8, trebleMidY, spacing, 1);
+    this.drawClef(ctx, activeMeasure.clef.lh, leftX + 8, bassMidY, spacing, 1);
+
+    const keyStartX = leftX + clefWidth;
+    if (keyCount > 0) {
+      this.drawKeySignature(ctx, activeMeasure.key, activeMeasure.clef.rh, keyStartX, trebleMidY, spacing);
+      this.drawKeySignature(ctx, activeMeasure.key, activeMeasure.clef.lh, keyStartX, bassMidY, spacing);
+    }
+
+    const timeX = keyStartX + keySigWidth + timeSigWidth * 0.45;
+    this.drawTimeSignature(ctx, activeMeasure.timeSig, timeX, trebleMidY, spacing);
+    this.drawTimeSignature(ctx, activeMeasure.timeSig, timeX, bassMidY, spacing);
+
+    // === Draw Fixed Judgment Line (判定ライン) ===
+    const judgeTopY = trebleTop - spacing * 0.9;
+    const judgeBotY = bassBottom + spacing * 0.9;
+
+    // Whisper-soft ambient glow strip right at the line
+    const lineGrad = ctx.createLinearGradient(judgeX - 10, 0, judgeX + 10, 0);
+    lineGrad.addColorStop(0, 'rgba(38,41,37,0)');
+    lineGrad.addColorStop(0.5, 'rgba(38,41,37,0.06)');
+    lineGrad.addColorStop(1, 'rgba(38,41,37,0)');
+    ctx.fillStyle = lineGrad;
+    ctx.fillRect(judgeX - 10, judgeTopY, 20, judgeBotY - judgeTopY);
+
+    ctx.strokeStyle = THEME.ink;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(judgeX, judgeTopY);
+    ctx.lineTo(judgeX, judgeBotY);
+    ctx.stroke();
+
+    // Small crisp diamond caps top & bottom
+    this.drawDiamond(ctx, judgeX, judgeTopY, 4.5, THEME.ink);
+    this.drawDiamond(ctx, judgeX, judgeBotY, 4.5, THEME.ink);
+
+    // === Scrolling Viewport (clipped neatly right of the clef/key header) ===
+    const beatToX = (b) => judgeX + (b - currentBeat) * pxPerBeat;
+    const minVisibleBeat = currentBeat - ((judgeX - clipLeft) / pxPerBeat) - 4;
+    const maxVisibleBeat = currentBeat + lookahead + 2.5;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(clipLeft, 0, rightX - clipLeft + 8, H);
+    ctx.clip();
+
+    // 1. Loop Region Highlight Band
+    if (loopRange && loopRange.endBeat > loopRange.startBeat) {
+      const lx1 = Math.max(clipLeft, beatToX(loopRange.startBeat));
+      const lx2 = Math.min(rightX, beatToX(loopRange.endBeat));
+      if (lx2 > lx1) {
+        ctx.fillStyle = THEME.loopTint;
+        ctx.fillRect(lx1, trebleTop - spacing * 0.6, lx2 - lx1, (bassBottom - trebleTop) + spacing * 1.2);
+      }
+    }
+
+    // 2. Measure Barlines, Section Labels, Mid-Song Changes, Octave Spans & Pedal
+    for (const m of score.measures) {
+      if (m.endBeat < minVisibleBeat || m.startBeat > maxVisibleBeat) continue;
+
+      const xStart = beatToX(m.startBeat);
+      const xEnd = beatToX(m.endBeat);
+
+      // Measure start barline (skip barline at beat 0 unless pickup)
+      if (m.index > 0) {
+        ctx.strokeStyle = THEME.barline;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(xStart, trebleTop);
+        ctx.lineTo(xStart, bassBottom);
+        ctx.stroke();
+      }
+
+      // Final double barline at the very end of the piece
+      if (m.index === score.measures.length - 1) {
+        ctx.strokeStyle = THEME.inkMuted;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(xEnd - 5, trebleTop);
+        ctx.lineTo(xEnd - 5, bassBottom);
+        ctx.stroke();
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(xEnd, trebleTop);
+        ctx.lineTo(xEnd, bassBottom);
+        ctx.stroke();
+      }
+
+      // Measure number (quiet ink)
+      if (!m.pickup && xStart > clipLeft - 10 && xStart < rightX) {
+        ctx.fillStyle = THEME.inkLight;
+        ctx.font = `500 ${Math.max(11, Math.round(spacing * 0.56))}px system-ui, sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText(String(m.number), xStart + 5, trebleTop - spacing * 0.65);
+      }
+
+      // Section label (e.g. "Intro", "A", "Chorus")
+      if (m.section) {
+        ctx.fillStyle = THEME.ink;
+        ctx.font = `600 ${Math.max(12, Math.round(spacing * 0.64))}px Georgia, serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText(m.section, xStart + 26, trebleTop - spacing * 0.65);
+      }
+
+      // Mid-song key/time/bpm/clef change badges (when m.index > 0)
+      if (m.index > 0) {
+        let badgeOffset = 6;
+        if (m.bpmChanged) {
+          ctx.fillStyle = THEME.inkMuted;
+          ctx.font = `600 ${Math.max(11, Math.round(spacing * 0.52))}px system-ui, sans-serif`;
+          ctx.textAlign = 'left';
+          ctx.fillText(`♩=${m.bpm}`, xStart + badgeOffset, trebleTop - spacing * 1.4);
+          badgeOffset += 48;
+        }
+        if (m.keyChanged) {
+          ctx.fillStyle = THEME.ink;
+          ctx.font = `600 ${Math.max(11, Math.round(spacing * 0.52))}px system-ui, sans-serif`;
+          ctx.textAlign = 'left';
+          ctx.fillText(`Key: ${m.key.name}`, xStart + badgeOffset, trebleTop - spacing * 1.4);
+          badgeOffset += 56;
+        }
+        if (m.timeSigChanged) {
+          ctx.fillStyle = THEME.ink;
+          ctx.font = `700 ${Math.max(11, Math.round(spacing * 0.54))}px Georgia, serif`;
+          ctx.textAlign = 'left';
+          ctx.fillText(m.timeSig.text, xStart + badgeOffset, trebleTop - spacing * 1.4);
+        }
+        if (m.clefChanges.rh) {
+          this.drawClef(ctx, m.clefChanges.rh, xStart - spacing * 1.5, trebleMidY, spacing, 0.72);
+        }
+        if (m.clefChanges.lh) {
+          this.drawClef(ctx, m.clefChanges.lh, xStart - spacing * 1.5, bassMidY, spacing, 0.72);
+        }
+      }
+
+      // 8va / 8vb octave brackets
+      for (const oct of m.octaves) {
+        const ox1 = beatToX(oct.fromBeat);
+        const ox2 = beatToX(oct.toBeat) - 6;
+        const oy = oct.hand === 'rh' ? trebleTop - spacing * 1.5 : bassBottom + spacing * 1.8;
+        ctx.save();
+        ctx.fillStyle = THEME.inkMuted;
+        ctx.font = `italic 600 ${Math.max(11, Math.round(spacing * 0.58))}px Georgia, serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText(oct.type, ox1, oy + 3);
+        ctx.strokeStyle = THEME.inkLight;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(ox1 + 26, oy);
+        ctx.lineTo(ox2, oy);
+        ctx.lineTo(ox2, oct.hand === 'rh' ? oy + 7 : oy - 7);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Sustain pedal markings below bass staff (placed cleanly below low ledger-line fingerings)
+      for (const ped of m.pedal) {
+        const px = beatToX(ped.globalBeat);
+        const py = Math.min(H - 10, bassBottom + spacing * 2.9);
+        ctx.fillStyle = THEME.inkMuted;
+        ctx.font = `italic 600 ${Math.max(11, Math.round(spacing * 0.56))}px Georgia, serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(ped.type === 'down' ? 'Ped.' : '✳', px, py);
+      }
+    }
+
+    // 3. Sustain Duration Bars (伸ばし表示) — drawn underneath noteheads
+    if (this.showSustainBars) {
+      const barH = Math.max(9, spacing * 0.48);
+      const headRx = Math.max(7.2, spacing * 0.46);
+      for (const n of score.attackNotes) {
+        if (n.holdDurBeats <= 1.0 + 1e-4) continue;
+        if (n.holdEndBeat < minVisibleBeat || n.startBeat > maxVisibleBeat) continue;
+
+        const nx = beatToX(n.startBeat);
+        const startOffset = n.durationClass.dots > 0
+          ? headRx * 2.15 + (n.durationClass.dots - 1) * 6.5
+          : headRx * 1.15;
+        const barStartX = nx + startOffset;
+        const endX = beatToX(n.holdEndBeat - 0.12);
+        const barW = Math.max(10, endX - barStartX);
+        const ny = this.staffStepToY(n.staff, n.staffStep);
+        const col = this.getNoteColor(n);
+        const st = this.noteStates.get(n.id);
+
+        // Soft upcoming bar
+        ctx.fillStyle = hexToRgba(col, 0.16);
+        ctx.beginPath();
+        ctx.roundRect(barStartX, ny - barH / 2, barW, barH, barH / 2);
+        ctx.fill();
+
+        // Active fill as note holds across the judgment line!
+        if (currentBeat > n.startBeat && (!st || st.state !== 'miss')) {
+          const heldX = Math.min(barStartX + barW, judgeX);
+          const heldW = Math.max(0, heldX - barStartX);
+          if (heldW > 1) {
+            ctx.fillStyle = hexToRgba(col, 0.42);
+            ctx.beginPath();
+            ctx.roundRect(barStartX, ny - barH / 2, heldW, barH, barH / 2);
+            ctx.fill();
+          }
+        }
+
+        // Crisp vertical release end-cap tick
+        ctx.strokeStyle = hexToRgba(col, 0.58);
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(barStartX + barW, ny - barH * 0.65);
+        ctx.lineTo(barStartX + barW, ny + barH * 0.65);
+        ctx.stroke();
+      }
+    }
+
+    // 4. Tie Arcs
+    for (const n of score.notes) {
+      if (!n.tiedToId) continue;
+      const target = score.noteById.get(n.tiedToId);
+      if (!target) continue;
+      if (target.startBeat < minVisibleBeat || n.startBeat > maxVisibleBeat) continue;
+
+      const x1 = beatToX(n.startBeat) + spacing * 0.42;
+      const x2 = beatToX(target.startBeat) - spacing * 0.42;
+      const y = this.staffStepToY(n.staff, n.staffStep);
+      const col = this.getNoteColor(n);
+      const curveDir = n.staffStep >= 0 ? -1 : 1;
+      const arch = Math.max(10, Math.min(20, (x2 - x1) * 0.16));
+
+      ctx.strokeStyle = hexToRgba(col, 0.72);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(x1, y + curveDir * (spacing * 0.35));
+      ctx.quadraticCurveTo((x1 + x2) / 2, y + curveDir * (spacing * 0.35 + arch), x2, y + curveDir * (spacing * 0.35));
+      ctx.stroke();
+    }
+
+    // 5. Chords, Stems, Flags, Noteheads, Accidentals, Ledger Lines & Finger Digits
+    const rxBase = Math.max(7.2, spacing * 0.46);
+    const ryBase = Math.max(5.2, spacing * 0.33);
+    const stemLenBase = Math.max(26, spacing * 2.5);
+
+    // Map chordId -> { x, stemX, tipY, color } for drawing beams & tuplets cleanly
+    const chordLayout = new Map();
+
+    for (const ch of score.chords) {
+      if (ch.endBeat < minVisibleBeat || ch.startBeat > maxVisibleBeat) continue;
+
+      const cx = beatToX(ch.startBeat);
+      const scaleGrace = ch.grace ? 0.66 : 1;
+      const rx = rxBase * scaleGrace;
+      const ry = ryBase * scaleGrace;
+      const stemLen = stemLenBase * (ch.grace ? 0.72 : 1);
+
+      const ys = ch.notes.map(n => this.staffStepToY(n.staff, n.staffStep));
+      const minY = Math.min(...ys); // highest pitch on screen
+      const maxY = Math.max(...ys); // lowest pitch on screen
+
+      // Primary chord color (topmost finger for RH, bottommost for LH; individual noteheads still use own finger color!)
+      const stemNote = ch.hand === 'rh' ? ch.notes[ch.notes.length - 1] : ch.notes[0];
+      const stemCol = this.resolveDrawColor(stemNote, currentBeat, nowSec);
+
+      const stemX = ch.stemDir === 'up' ? cx + rx * 0.88 : cx - rx * 0.88;
+      const stemBaseY = ch.stemDir === 'up' ? maxY : minY;
+      let stemTipY = ch.stemDir === 'up' ? minY - stemLen : maxY + stemLen;
+
+      // Behind Bars rule: extend stem to at least the middle staff line for far ledger-line notes
+      const midY = ch.staff === 'treble' ? trebleMidY : bassMidY;
+      if (ch.stemDir === 'up' && stemTipY > midY) stemTipY = midY;
+      if (ch.stemDir === 'down' && stemTipY < midY) stemTipY = midY;
+
+      chordLayout.set(ch.id, {
+        cx, stemX, stemBaseY, stemTipY, minY, maxY, rx, ry, color: stemCol, chord: ch,
+      });
+
+      // Rolled chord (arpeggio) wavy vertical line
+      if (ch.arp && ch.notes.length >= 2) {
+        this.drawArpeggioLine(ctx, cx - rx * 1.9, minY - 4, maxY + 4, THEME.inkMuted);
+      }
+
+      // Draw unbeamed stems & flags immediately (beamed stems drawn in step 6 for exact slanted beam fit)
+      if (!ch.beamed && ch.durationClass.hasStem) {
+        ctx.strokeStyle = stemCol;
+        ctx.lineWidth = ch.grace ? 1.3 : 1.75;
+        ctx.beginPath();
+        ctx.moveTo(stemX, stemBaseY);
+        ctx.lineTo(stemX, stemTipY);
+        ctx.stroke();
+
+        // Slashed grace note stroke
+        if (ch.grace) {
+          ctx.beginPath();
+          ctx.moveTo(stemX - 6, stemTipY + 9);
+          ctx.lineTo(stemX + 8, stemTipY + 1);
+          ctx.stroke();
+        }
+
+        // Unbeamed flags (8th, 16th, 32nd)
+        if (ch.durationClass.beams > 0) {
+          this.drawFlags(ctx, stemX, stemTipY, ch.stemDir, ch.durationClass.beams, stemCol, spacing * scaleGrace);
+        }
+      }
+
+      // Draw each notehead in the chord
+      let accOffsetStep = 0;
+      for (let i = 0; i < ch.notes.length; i++) {
+        const n = ch.notes[i];
+        const ny = ys[i];
+        const nx = cx + n.headOffsetX * (rx * 1.85);
+        const drawCol = this.resolveDrawColor(n, currentBeat, nowSec);
+
+        // Ledger lines
+        this.drawLedgerLines(ctx, nx, n.staff, n.staffStep, rx * 1.55);
+
+        // Accidental
+        if (n.displayAccidental) {
+          const accText = n.isCourtesy ? `(${n.displayAccidental})` : n.displayAccidental;
+          const accX = cx - rx * 1.75 - accOffsetStep * (spacing * 0.65);
+          ctx.fillStyle = drawCol;
+          ctx.font = `600 ${Math.round(spacing * 1.05)}px "Times New Roman", Georgia, serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(accText, accX, ny + 1);
+          ctx.textBaseline = 'alphabetic';
+          accOffsetStep++;
+        }
+
+        // Clicky 110ms scale snap on hit
+        let popScale = 1;
+        const st = this.noteStates.get(n.id);
+        if (st && (st.state === 'hit' || st.state === 'good')) {
+          const age = nowSec - st.time;
+          if (age >= 0 && age < 0.11) {
+            popScale = 1 + Math.sin((age / 0.11) * Math.PI) * 0.28;
+          }
+        }
+
+        // Notehead
+        ctx.save();
+        ctx.translate(nx, ny);
+        ctx.scale(popScale, popScale);
+        ctx.beginPath();
+        if (n.durationClass.base === 'whole') {
+          ctx.ellipse(0, 0, rx * 1.2, ry * 1.02, 0, 0, Math.PI * 2);
+          ctx.fillStyle = THEME.paper;
+          ctx.fill();
+          ctx.strokeStyle = drawCol;
+          ctx.lineWidth = 2.8;
+          ctx.stroke();
+        } else if (n.durationClass.hollow) {
+          ctx.ellipse(0, 0, rx, ry, -0.28, 0, Math.PI * 2);
+          ctx.fillStyle = THEME.paper;
+          ctx.fill();
+          ctx.strokeStyle = drawCol;
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        } else {
+          ctx.ellipse(0, 0, rx, ry, -0.28, 0, Math.PI * 2);
+          ctx.fillStyle = drawCol;
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Augmentation dots (offset out of staff lines!)
+        if (n.durationClass.dots > 0) {
+          const isOnLine = Math.abs(n.staffStep) % 2 === 0;
+          const dotY = isOnLine ? ny - spacing * 0.26 : ny;
+          for (let d = 0; d < n.durationClass.dots; d++) {
+            ctx.fillStyle = drawCol;
+            ctx.beginPath();
+            ctx.arc(nx + rx * 1.45 + d * 6.5, dotY, Math.max(2.1, spacing * 0.12), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Articulation marks
+        if (n.articulation) {
+          this.drawArticulation(ctx, nx, ny, ch.stemDir, n.articulation, drawCol, spacing);
+        }
+
+        // Dynamic marking (e.g. p, mf, f)
+        if (n.dynamic) {
+          ctx.fillStyle = THEME.inkMuted;
+          ctx.font = `italic 700 ${Math.max(12, Math.round(spacing * 0.68))}px Georgia, serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(n.dynamic, cx, (trebleBottom + bassTop) / 2 + 5);
+        }
+      }
+
+      // Bold Finger Digits (stacked neatly if chord has multiple fingers)
+      if (this.showFingerDigits && !ch.grace) {
+        const fingerNotes = ch.notes.filter(n => n.finger && !n.isTiedContinuation);
+        if (fingerNotes.length > 0) {
+          const fontSize = Math.max(12, Math.round(spacing * 0.78));
+          ctx.font = `800 ${fontSize}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+
+          const placeAbove = ch.hand === 'rh';
+          const stepH = fontSize + 2;
+          const ordered = placeAbove ? fingerNotes : [...fingerNotes].reverse();
+
+          ordered.forEach((n, idx) => {
+            const drawCol = this.resolveDrawColor(n, currentBeat, nowSec);
+            ctx.fillStyle = drawCol;
+            if (placeAbove) {
+              const anchorY = Math.min(minY - spacing * 0.9, ch.stemDir === 'up' ? stemTipY - 7 : minY - spacing * 0.95);
+              ctx.fillText(String(n.finger), cx, anchorY - idx * stepH);
+            } else {
+              const anchorY = Math.max(maxY + spacing * 1.25, ch.stemDir === 'down' ? stemTipY + fontSize + 5 : maxY + spacing * 1.25);
+              ctx.fillText(String(n.finger), cx, anchorY + idx * stepH);
+            }
+          });
+        }
+      }
+    }
+
+    // 6. Beamed Groups (unified slanted beam + exact trimmed stems)
+    for (const beam of score.beams) {
+      const items = beam.chords.map(c => chordLayout.get(c.id)).filter(Boolean);
+      if (items.length < 2) continue;
+
+      const first = items[0];
+      const last = items[items.length - 1];
+      const dx = Math.max(1, last.stemX - first.stemX);
+
+      // Limit slope so beams stay graceful and engraved
+      const rawSlope = (last.stemTipY - first.stemTipY) / dx;
+      const slope = Math.max(-0.24, Math.min(0.24, rawSlope));
+
+      // Shift beam outward so every chord keeps at least minimum stem length
+      let yStart = first.stemTipY;
+      for (const it of items) {
+        const beamYAtX = yStart + slope * (it.stemX - first.stemX);
+        if (beam.stemDir === 'up') {
+          const maxAllowed = it.minY - spacing * 1.9;
+          if (beamYAtX > maxAllowed) yStart -= (beamYAtX - maxAllowed);
+        } else {
+          const minAllowed = it.maxY + spacing * 1.9;
+          if (beamYAtX < minAllowed) yStart += (minAllowed - beamYAtX);
+        }
+      }
+
+      const beamThick = Math.max(3.6, spacing * 0.22);
+      const beamGap = beamThick + 2.5;
+      const beamCol = first.color;
+
+      // Draw each chord's stem up/down to the beam line
+      for (const it of items) {
+        const by = yStart + slope * (it.stemX - first.stemX);
+        ctx.strokeStyle = it.color;
+        ctx.lineWidth = 1.75;
+        ctx.beginPath();
+        ctx.moveTo(it.stemX, it.stemBaseY);
+        ctx.lineTo(it.stemX, by);
+        ctx.stroke();
+        it.beamedTipY = by;
+      }
+
+      // Draw primary beam (8th)
+      const yEnd = yStart + slope * (last.stemX - first.stemX);
+      ctx.fillStyle = beamCol;
+      const dir = beam.stemDir === 'up' ? 1 : -1;
+      ctx.beginPath();
+      ctx.moveTo(first.stemX - 0.8, yStart);
+      ctx.lineTo(last.stemX + 0.8, yEnd);
+      ctx.lineTo(last.stemX + 0.8, yEnd + dir * beamThick);
+      ctx.lineTo(first.stemX - 0.8, yStart + dir * beamThick);
+      ctx.closePath();
+      ctx.fill();
+
+      // Secondary beams (16th / 32nd)
+      for (let level = 2; level <= 3; level++) {
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].chord.durationClass.beams < level) continue;
+          const x1 = items[i].stemX;
+          let x2 = x1;
+          if (i + 1 < items.length && items[i + 1].chord.durationClass.beams >= level) {
+            x2 = items[i + 1].stemX;
+          } else if (i === 0 || items[i - 1].chord.durationClass.beams < level) {
+            // Short partial beamlet
+            const stub = Math.min(12, dx * 0.35);
+            x2 = i === items.length - 1 ? x1 - stub : x1 + stub;
+          } else {
+            continue;
+          }
+          const off = dir * (level - 1) * beamGap;
+          const sy1 = yStart + slope * (x1 - first.stemX) + off;
+          const sy2 = yStart + slope * (x2 - first.stemX) + off;
+          ctx.beginPath();
+          ctx.moveTo(x1, sy1);
+          ctx.lineTo(x2, sy2);
+          ctx.lineTo(x2, sy2 + dir * beamThick * 0.85);
+          ctx.lineTo(x1, sy1 + dir * beamThick * 0.85);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    // 7. Tuplet Brackets & Numerals (e.g. "3")
+    for (const tup of score.tuplets) {
+      const items = tup.chords.map(c => chordLayout.get(c.id)).filter(Boolean);
+      if (items.length < 2) continue;
+
+      const first = items[0];
+      const last = items[items.length - 1];
+      const above = tup.stemDir === 'up';
+      const yAnchor = above
+        ? Math.min(...items.map(it => it.beamedTipY ?? it.stemTipY)) - 12
+        : Math.max(...items.map(it => it.beamedTipY ?? it.stemTipY)) + 14;
+
+      const midX = (first.cx + last.cx) / 2;
+      ctx.strokeStyle = THEME.inkMuted;
+      ctx.lineWidth = 1.2;
+
+      // Left & right bracket wings leaving space for the numeral
+      ctx.beginPath();
+      ctx.moveTo(first.cx - 4, yAnchor + (above ? 5 : -5));
+      ctx.lineTo(first.cx - 4, yAnchor);
+      ctx.lineTo(midX - 9, yAnchor);
+      ctx.moveTo(midX + 9, yAnchor);
+      ctx.lineTo(last.cx + 4, yAnchor);
+      ctx.lineTo(last.cx + 4, yAnchor + (above ? 5 : -5));
+      ctx.stroke();
+
+      ctx.fillStyle = THEME.ink;
+      ctx.font = `italic 700 ${Math.max(11, Math.round(spacing * 0.62))}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(tup.numeral), midX, yAnchor + 4);
+    }
+
+    ctx.restore(); // end scrolling clip
+
+    // === Count-in Indicator (when currentBeat < 0) ===
+    if (countInBeats > 0 && currentBeat < 0) {
+      const remaining = Math.ceil(-currentBeat);
+      ctx.fillStyle = hexToRgba(THEME.ink, 0.72);
+      ctx.font = `700 ${Math.max(26, Math.round(spacing * 1.6))}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(remaining), judgeX, (trebleBottom + bassTop) / 2 + 10);
+    }
+
+    // === Crisp Double Concentric 波紋 (Ripples) on Judgment Line ===
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const rp = this.ripples[i];
+      rp.age += dt;
+      if (rp.age < 0) continue;
+      if (rp.age >= rp.maxAge) {
+        this.ripples.splice(i, 1);
+        continue;
+      }
+      const p = rp.age / rp.maxAge;
+      const ease = 1 - Math.pow(1 - p, 3); // Fast tactile ease-out
+      const radius = 9 + ease * rp.maxR;
+      const alpha = (1 - p) * 0.84;
+
+      ctx.strokeStyle = hexToRgba(rp.color, alpha);
+      ctx.lineWidth = rp.width * (1 - p * 0.45);
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  resolveDrawColor(note, currentBeat, nowSec) {
+    const base = this.getNoteColor(note);
+    const st = this.noteStates.get(note.id);
+    if (st) {
+      if (st.state === 'miss') return THEME.missColor;
+      if (currentBeat > note.holdEndBeat + 0.15) return hexToRgba(base, 0.34);
+      return base;
+    }
+    if (currentBeat > note.endBeat + 0.25) {
+      return hexToRgba(base, 0.34);
+    }
+    return base;
+  }
+
+  drawClef(ctx, clefType, x, midY, spacing, scale = 1) {
+    const s = spacing * scale;
+    ctx.save();
+    ctx.strokeStyle = '#3B4039';
+    ctx.fillStyle = '#3B4039';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (clefType === 'treble') {
+      // Engraved G-clef vector anchored around the G4 line (midY + s)
+      const cx = x + s * 0.85;
+      const gY = midY + s; // 2nd line from bottom (G4)
+
+      // Inner G-curl spiraling outward and up
+      ctx.lineWidth = Math.max(1.8, s * 0.13);
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 0.04, gY + s * 0.12);
+      ctx.bezierCurveTo(cx - s * 0.25, gY - s * 0.42, cx + s * 0.56, gY - s * 0.55, cx + s * 0.54, gY + s * 0.18);
+      ctx.bezierCurveTo(cx + s * 0.52, gY + s * 0.92, cx - s * 0.62, gY + s * 0.96, cx - s * 0.60, gY + s * 0.02);
+      ctx.bezierCurveTo(cx - s * 0.58, gY - s * 1.12, cx + s * 0.44, midY - s * 1.85, cx + s * 0.34, midY - s * 2.65);
+      ctx.bezierCurveTo(cx + s * 0.28, midY - s * 3.18, cx - s * 0.18, midY - s * 3.12, cx - s * 0.18, midY - s * 2.38);
+      // Long descending vertical spine to bottom finial
+      ctx.bezierCurveTo(cx - s * 0.18, midY - s * 1.45, cx + s * 0.16, midY + s * 1.65, cx + s * 0.10, midY + s * 2.75);
+      ctx.bezierCurveTo(cx + s * 0.06, midY + s * 3.22, cx - s * 0.42, midY + s * 3.22, cx - s * 0.42, midY + s * 2.84);
+      ctx.stroke();
+
+      // Bottom finial bulb
+      ctx.beginPath();
+      ctx.arc(cx - s * 0.34, midY + s * 2.78, Math.max(2.2, s * 0.16), 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Engraved F-clef vector anchored on the F3 line (midY - s)
+      const fx = x + s * 0.42;
+      const fy = midY - s; // 4th line from bottom (F3)
+
+      // Starting bulb on F3 line
+      ctx.beginPath();
+      ctx.arc(fx, fy, Math.max(2.8, s * 0.23), 0, Math.PI * 2);
+      ctx.fill();
+
+      // Graceful curved arch sweeping over top line and down to 1st space
+      ctx.lineWidth = Math.max(2.2, s * 0.19);
+      ctx.beginPath();
+      ctx.moveTo(fx - s * 0.06, fy - s * 0.06);
+      ctx.bezierCurveTo(fx - s * 0.15, fy - s * 1.15, fx + s * 1.08, fy - s * 1.18, fx + s * 1.02, fy + s * 0.12);
+      ctx.bezierCurveTo(fx + s * 0.96, fy + s * 1.25, fx + s * 0.24, midY + s * 1.45, fx - s * 0.18, midY + s * 1.65);
+      ctx.stroke();
+
+      // Two dots straddling the F3 line
+      const dotR = Math.max(2.0, s * 0.145);
+      ctx.beginPath();
+      ctx.arc(fx + s * 1.38, fy - s * 0.46, dotR, 0, Math.PI * 2);
+      ctx.arc(fx + s * 1.38, fy + s * 0.46, dotR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawKeySignature(ctx, keySig, clefType, startX, midY, spacing) {
+    const steps = KEY_SIG_STEPS[clefType]?.[keySig.type];
+    if (!steps) return;
+    const symbol = keySig.type === 'sharp' ? '♯' : '♭';
+    ctx.fillStyle = '#434840';
+    ctx.font = `500 ${Math.round(spacing * 1.18)}px "Times New Roman", Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let i = 0; i < keySig.count; i++) {
+      const sx = startX + i * (spacing * 0.6) + spacing * 0.3;
+      const sy = midY - steps[i] * (spacing * 0.5);
+      ctx.fillText(symbol, sx, sy + 1);
+    }
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  drawTimeSignature(ctx, timeSig, x, midY, spacing) {
+    ctx.fillStyle = '#3B4039';
+    ctx.font = `700 ${Math.round(spacing * 1.75)}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(timeSig.num), x, midY - spacing * 0.92);
+    ctx.fillText(String(timeSig.den), x, midY + spacing * 1.02);
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  drawLedgerLines(ctx, x, staff, staffStep, halfW) {
+    ctx.strokeStyle = THEME.inkLight;
+    ctx.lineWidth = 1.3;
+    if (staffStep >= 6) {
+      for (let s = 6; s <= staffStep; s += 2) {
+        const y = this.staffStepToY(staff, s);
+        ctx.beginPath();
+        ctx.moveTo(x - halfW, y);
+        ctx.lineTo(x + halfW, y);
+        ctx.stroke();
+      }
+    } else if (staffStep <= -6) {
+      for (let s = -6; s >= staffStep; s -= 2) {
+        const y = this.staffStepToY(staff, s);
+        ctx.beginPath();
+        ctx.moveTo(x - halfW, y);
+        ctx.lineTo(x + halfW, y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  drawFlags(ctx, stemX, tipY, stemDir, count, color, spacing) {
+    const dir = stemDir === 'up' ? 1 : -1;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.0;
+    for (let i = 0; i < count; i++) {
+      const y0 = tipY + dir * i * (spacing * 0.38);
+      ctx.beginPath();
+      ctx.moveTo(stemX, y0);
+      ctx.bezierCurveTo(
+        stemX + spacing * 0.55, y0 + dir * spacing * 0.35,
+        stemX + spacing * 0.65, y0 + dir * spacing * 0.85,
+        stemX + spacing * 0.25, y0 + dir * spacing * 1.25
+      );
+      ctx.stroke();
+    }
+  }
+
+  drawArpeggioLine(ctx, x, topY, botY, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.35;
+    ctx.beginPath();
+    const step = 5;
+    let flip = 1;
+    ctx.moveTo(x, topY);
+    for (let y = topY; y <= botY; y += step) {
+      ctx.quadraticCurveTo(x + flip * 3.2, y + step / 2, x, y + step);
+      flip *= -1;
+    }
+    ctx.stroke();
+  }
+
+  drawArticulation(ctx, nx, ny, stemDir, type, color, spacing) {
+    const offsetDir = stemDir === 'up' ? 1 : -1; // notehead side
+    const ay = ny + offsetDir * (spacing * 0.72);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    if (type === 'staccato') {
+      ctx.beginPath();
+      ctx.arc(nx, ay, Math.max(2.2, spacing * 0.12), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'tenuto') {
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(nx - 6, ay);
+      ctx.lineTo(nx + 6, ay);
+      ctx.stroke();
+    } else if (type === 'accent') {
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(nx - 6, ay - 3);
+      ctx.lineTo(nx + 6, ay);
+      ctx.lineTo(nx - 6, ay + 3);
+      ctx.stroke();
+    } else if (type === 'fermata') {
+      const fy = ny - spacing * 1.1;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(nx, fy, 7, Math.PI, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(nx, fy - 1, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  drawDiamond(ctx, x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - r, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+}

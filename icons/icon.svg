@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#F4F3EF"/>
+  <!-- Quiet staff lines -->
+  <g stroke="#C4C6BE" stroke-width="5">
+    <line x1="72" y1="186" x2="440" y2="186"/>
+    <line x1="72" y1="226" x2="440" y2="226"/>
+    <line x1="72" y1="266" x2="440" y2="266"/>
+    <line x1="72" y1="306" x2="440" y2="306"/>
+    <line x1="72" y1="346" x2="440" y2="346"/>
+  </g>
+  <!-- Fixed judgment hairline -->
+  <line x1="216" y1="128" x2="216" y2="394" stroke="#262925" stroke-width="7" stroke-linecap="round"/>
+  <!-- Concentric ripple (波紋) -->
+  <circle cx="216" cy="266" r="64" fill="none" stroke="#003F88" stroke-width="6" opacity="0.45"/>
+  <circle cx="216" cy="266" r="102" fill="none" stroke="#003F88" stroke-width="3.5" opacity="0.22"/>
+  <!-- Sustain bar -->
+  <rect x="220" y="254" width="136" height="24" rx="12" fill="#003F88" opacity="0.24"/>
+  <!-- Crisp engraved notehead + stem -->
+  <ellipse cx="216" cy="266" rx="28" ry="20" transform="rotate(-18 216 266)" fill="#003F88"/>
+  <line x1="241" y1="260" x2="241" y2="146" stroke="#003F88" stroke-width="9" stroke-linecap="round"/>
+  <!-- Secondary warm orange finger dot -->
+  <circle cx="356" cy="226" r="14" fill="#D94E00"/>
+</svg>

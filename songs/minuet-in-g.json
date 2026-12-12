@@ -1,0 +1,117 @@
+{
+  "format": "nanaka-score",
+  "version": 1,
+  "meta": {
+    "title": "Minuet in G (Excerpt)",
+    "artist": "Christian Petzold",
+    "group": "Classical",
+    "difficulty": "beginner",
+    "key": "G",
+    "timeSig": "3/4",
+    "bpm": 96,
+    "tip": "Notice F# is in the key signature — every F is played sharp automatically."
+  },
+  "measures": [
+    {
+      "number": 1,
+      "section": "A",
+      "rh": [
+        { "beat": 0, "pitch": "D5", "dur": 1, "finger": 5, "dynamic": "mf" },
+        { "beat": 1, "pitch": "G4", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "A4", "dur": 0.5, "finger": 2 },
+        { "beat": 2, "pitch": "B4", "dur": 0.5, "finger": 3 },
+        { "beat": 2.5, "pitch": "C5", "dur": 0.5, "finger": 4 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "G3", "dur": 2, "finger": 3 },
+        { "beat": 0, "pitch": "B3", "dur": 2, "finger": 1 },
+        { "beat": 2, "pitch": "A3", "dur": 1, "finger": 2 }
+      ]
+    },
+    {
+      "number": 2,
+      "rh": [
+        { "beat": 0, "pitch": "D5", "dur": 1, "finger": 5 },
+        { "beat": 1, "pitch": "G4", "dur": 1, "finger": 1, "articulation": "staccato" },
+        { "beat": 2, "pitch": "G4", "dur": 1, "finger": 1, "articulation": "staccato" }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "B3", "dur": 3, "finger": 1 }
+      ]
+    },
+    {
+      "number": 3,
+      "rh": [
+        { "beat": 0, "pitch": "E5", "dur": 1, "finger": 5 },
+        { "beat": 1, "pitch": "C5", "dur": 0.5, "finger": 3 },
+        { "beat": 1.5, "pitch": "D5", "dur": 0.5, "finger": 4 },
+        { "beat": 2, "pitch": "E5", "dur": 0.5, "finger": 5 },
+        { "beat": 2.5, "pitch": "F#5", "dur": 0.5, "finger": 4 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C4", "dur": 3, "finger": 1 }
+      ]
+    },
+    {
+      "number": 4,
+      "rh": [
+        { "beat": 0, "pitch": "G5", "dur": 1, "finger": 5 },
+        { "beat": 1, "pitch": "G4", "dur": 1, "finger": 1, "articulation": "staccato" },
+        { "beat": 2, "pitch": "G4", "dur": 1, "finger": 1, "articulation": "staccato" }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "B3", "dur": 3, "finger": 2 }
+      ]
+    },
+    {
+      "number": 5,
+      "rh": [
+        { "beat": 0, "pitch": "C5", "dur": 1, "finger": 4 },
+        { "beat": 1, "pitch": "D5", "dur": 0.5, "finger": 5 },
+        { "beat": 1.5, "pitch": "C5", "dur": 0.5, "finger": 4 },
+        { "beat": 2, "pitch": "B4", "dur": 0.5, "finger": 3 },
+        { "beat": 2.5, "pitch": "A4", "dur": 0.5, "finger": 2 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "A3", "dur": 3, "finger": 3 }
+      ]
+    },
+    {
+      "number": 6,
+      "rh": [
+        { "beat": 0, "pitch": "B4", "dur": 1, "finger": 3 },
+        { "beat": 1, "pitch": "C5", "dur": 0.5, "finger": 4 },
+        { "beat": 1.5, "pitch": "B4", "dur": 0.5, "finger": 3 },
+        { "beat": 2, "pitch": "A4", "dur": 0.5, "finger": 2 },
+        { "beat": 2.5, "pitch": "G4", "dur": 0.5, "finger": 1 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "G3", "dur": 3, "finger": 4 }
+      ]
+    },
+    {
+      "number": 7,
+      "rh": [
+        { "beat": 0, "pitch": "F#4", "dur": 1, "finger": 2 },
+        { "beat": 1, "pitch": "G4", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "A4", "dur": 0.5, "finger": 2 },
+        { "beat": 2, "pitch": "B4", "dur": 0.5, "finger": 3 },
+        { "beat": 2.5, "pitch": "G4", "dur": 0.5, "finger": 1 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "B2", "dur": 1, "finger": 5 }
+      ]
+    },
+    {
+      "number": 8,
+      "rh": [
+        { "beat": 0, "pitch": "A4", "dur": 3, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 2, "finger": 3 },
+        { "beat": 2, "pitch": "D2", "dur": 1, "finger": 5 }
+      ]
+    }
+  ]
+}

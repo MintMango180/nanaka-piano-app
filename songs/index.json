@@ -1,0 +1,44 @@
+{
+  "songs": [
+    {
+      "id": "morning-prelude",
+      "title": "Morning Prelude",
+      "artist": "Nanaka Studio",
+      "group": "Beginner Practice",
+      "difficulty": "beginner",
+      "file": "morning-prelude.json"
+    },
+    {
+      "id": "hanon-finger-warmup",
+      "title": "5-Finger Warmup",
+      "artist": "Practice Etude",
+      "group": "Beginner Practice",
+      "difficulty": "beginner",
+      "file": "hanon-finger-warmup.json"
+    },
+    {
+      "id": "minuet-in-g",
+      "title": "Minuet in G (Excerpt)",
+      "artist": "Christian Petzold",
+      "group": "Classical",
+      "difficulty": "beginner",
+      "file": "minuet-in-g.json"
+    },
+    {
+      "id": "moonlight-waltz",
+      "title": "Moonlight Waltz",
+      "artist": "Nanaka Studio",
+      "group": "Classical",
+      "difficulty": "intermediate",
+      "file": "moonlight-waltz.json"
+    },
+    {
+      "id": "autumn-sketches",
+      "title": "Autumn Sketches (6/8 Study)",
+      "artist": "Nanaka Studio",
+      "group": "Contemporary",
+      "difficulty": "intermediate",
+      "file": "autumn-sketches.json"
+    }
+  ]
+}
