@@ -11,7 +11,7 @@
  *   accidentals, ledger lines, chord second offsets, ties, tuplets, 8va/8vb, pedal
  */
 
-import { KEY_SIG_STEPS } from './theory.js?v=7';
+import { KEY_SIG_STEPS } from './theory.js?v=8';
 
 export const DEFAULT_FINGER_COLORS = {
   1: { hex: '#003F88', label: 'Deep Navy' },
@@ -95,6 +95,7 @@ export class ScoreRenderer {
 
   /**
    * Record note hit state; fire tactile concentric 波紋 ripple ONLY on PERFECT.
+   * Ripples track the note's beat & staff position so they follow the scrolling notehead.
    */
   triggerHit(note, nowSec, quality = 'perfect') {
     const isPerfect = quality === 'perfect';
@@ -102,11 +103,17 @@ export class ScoreRenderer {
     if (!isPerfect) return;
 
     const color = this.getNoteColor(note);
-    const y = this.staffStepToY(note.staff, note.staffStep);
-    const x = this.metrics.judgeX;
+    const base = {
+      startBeat: note.startBeat,
+      staff: note.staff,
+      staffStep: note.staffStep,
+      headOffsetX: note.headOffsetX || 0,
+      grace: Boolean(note.grace),
+      color,
+    };
 
-    this.ripples.push({ x, y, color, age: 0, maxAge: 0.38, maxR: 32, width: 2.6 });
-    this.ripples.push({ x, y, color, age: -0.055, maxAge: 0.46, maxR: 48, width: 1.4 });
+    this.ripples.push({ ...base, age: 0, maxAge: 0.38, maxR: 32, width: 2.6 });
+    this.ripples.push({ ...base, age: -0.055, maxAge: 0.46, maxR: 48, width: 1.4 });
   }
 
   triggerMiss(note, nowSec) {
@@ -169,9 +176,9 @@ export class ScoreRenderer {
 
     // === Proportionally-centered grand staff layout (works cleanly in landscape & portrait) ===
     const SIZE_PRESETS = {
-      compact: { maxSpacing: 17.5, minSpacing: 11.5, hDiv: 25, wDiv: 56, lookaheadWide: 7.5, lookaheadNarrow: 5.0 },
-      medium:  { maxSpacing: 21.5, minSpacing: 13.0, hDiv: 21, wDiv: 48, lookaheadWide: 6.2, lookaheadNarrow: 4.5 },
-      large:   { maxSpacing: 26.0, minSpacing: 14.5, hDiv: 18, wDiv: 42, lookaheadWide: 5.2, lookaheadNarrow: 3.8 },
+      compact: { maxSpacing: 17.5, minSpacing: 11.5, hDiv: 25, wDiv: 56, lookaheadWide: 6.0, lookaheadNarrow: 4.0 },
+      medium:  { maxSpacing: 21.5, minSpacing: 13.0, hDiv: 21, wDiv: 48, lookaheadWide: 5.0, lookaheadNarrow: 3.6 },
+      large:   { maxSpacing: 26.0, minSpacing: 14.5, hDiv: 18, wDiv: 42, lookaheadWide: 4.2, lookaheadNarrow: 3.0 },
     };
     const preset = SIZE_PRESETS[this.scoreSize] || SIZE_PRESETS.compact;
 
@@ -204,13 +211,14 @@ export class ScoreRenderer {
     const timeSigWidth = Math.max(24, spacing * 1.35);
     const headerEndX = leftX + clefWidth + keySigWidth + timeSigWidth + 10;
 
-    // Fixed judgment line (判定ライン) positioned cleanly right of the header
-    const judgeX = Math.max(headerEndX + 24, Math.min(W * 0.25, headerEndX + 64));
+    // Fixed judgment line (判定ライン) positioned comfortably at ~35% (between left edge and center)
+    const targetJudgeX = W < 640 ? W * 0.34 : W * 0.35;
+    const judgeX = Math.min(W * 0.46, Math.max(headerEndX + 52, targetJudgeX));
     const clipLeft = headerEndX + 4;
 
-    // Wider sight-reading lookahead scaled to viewport width & score size
+    // Comfortable sight-reading lookahead scaled to viewport width & score size
     const lookahead = W < 640 ? preset.lookaheadNarrow : preset.lookaheadWide;
-    const pxPerBeat = (rightX - judgeX) / lookahead;
+    const pxPerBeat = Math.max(40, (rightX - judgeX) / lookahead);
 
     this.metrics = {
       W, H, spacing, trebleMidY, bassMidY,
@@ -775,6 +783,31 @@ export class ScoreRenderer {
       ctx.fillText(String(tup.numeral), midX, yAnchor + 4);
     }
 
+    // 8. Crisp Double Concentric 波紋 (Ripples) following each Perfect notehead
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const rp = this.ripples[i];
+      rp.age += dt;
+      if (rp.age < 0) continue;
+      if (rp.age >= rp.maxAge) {
+        this.ripples.splice(i, 1);
+        continue;
+      }
+      const p = rp.age / rp.maxAge;
+      const ease = 1 - Math.pow(1 - p, 3); // Fast tactile ease-out
+      const radius = 9 + ease * rp.maxR;
+      const alpha = (1 - p) * 0.84;
+
+      const rx = rxBase * (rp.grace ? 0.66 : 1);
+      const x = beatToX(rp.startBeat) + rp.headOffsetX * (rx * 1.85);
+      const y = this.staffStepToY(rp.staff, rp.staffStep);
+
+      ctx.strokeStyle = hexToRgba(rp.color, alpha);
+      ctx.lineWidth = rp.width * (1 - p * 0.45);
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     ctx.restore(); // end scrolling clip
 
     // === Universal Count-in Badge (works for start, restart, and A–B loop count-ins) ===
@@ -803,27 +836,6 @@ export class ScoreRenderer {
       ctx.textBaseline = 'middle';
       ctx.fillText(String(remaining), 0, 1);
       ctx.restore();
-    }
-
-    // === Crisp Double Concentric 波紋 (Ripples) on Judgment Line ===
-    for (let i = this.ripples.length - 1; i >= 0; i--) {
-      const rp = this.ripples[i];
-      rp.age += dt;
-      if (rp.age < 0) continue;
-      if (rp.age >= rp.maxAge) {
-        this.ripples.splice(i, 1);
-        continue;
-      }
-      const p = rp.age / rp.maxAge;
-      const ease = 1 - Math.pow(1 - p, 3); // Fast tactile ease-out
-      const radius = 9 + ease * rp.maxR;
-      const alpha = (1 - p) * 0.84;
-
-      ctx.strokeStyle = hexToRgba(rp.color, alpha);
-      ctx.lineWidth = rp.width * (1 - p * 0.45);
-      ctx.beginPath();
-      ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
-      ctx.stroke();
     }
 
     ctx.restore();
