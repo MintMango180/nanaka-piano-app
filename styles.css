@@ -1462,4 +1462,172 @@ button, input, select, textarea {
   text-overflow: ellipsis;
 }
 
+/* ==========================================================================
+   Per-Hand Fixed HUD (LH | RH), Completion Hand Breakdown & Sync Calibrator
+   ========================================================================== */
+
+.hud-hands {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 22px;
+}
+
+.hud-hand-slot {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.hud-hand-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(38, 41, 37, 0.06);
+}
+
+.hud-hand-val {
+  display: inline-block;
+  min-width: 74px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  color: var(--ink-faint);
+  transition: color 100ms ease;
+  will-change: transform;
+}
+
+.hud-hand-val[data-state="perfect"] { color: var(--perfect); }
+.hud-hand-val[data-state="good"]    { color: var(--good); }
+.hud-hand-val[data-state="miss"]    { color: var(--miss); }
+.hud-hand-val[data-state="idle"]    { color: var(--ink-faint); font-weight: 600; }
+
+.hud-hand-val.pop {
+  animation: hudClickPop 140ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.hud-hand-sep {
+  width: 1px;
+  height: 15px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+.complete-hand-breakdown {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -4px;
+}
+
+.hand-bd-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background: var(--paper);
+  border: 1px solid var(--border-subtle);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.hand-bd-pill strong {
+  color: var(--ink);
+  margin-right: 4px;
+}
+
+.inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mic-sync-box {
+  background: rgba(0, 63, 136, 0.05);
+  border: 1px solid rgba(0, 63, 136, 0.22);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mic-sync-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mic-sync-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.mic-sync-count {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.mic-sync-track {
+  position: relative;
+  height: 16px;
+  border-radius: 999px;
+  background: #E4E6DF;
+  overflow: hidden;
+}
+
+.mic-sync-target {
+  position: absolute;
+  left: 22%;
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+  transform: translateX(-50%);
+}
+
+.mic-sync-cursor {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translate(-50%, -50%);
+  will-change: left;
+}
+
+.mic-sync-cursor.flash {
+  background: var(--perfect);
+  transform: translate(-50%, -50%) scale(1.32);
+}
+
+@media (max-width: 680px) {
+  .hud-hands {
+    gap: 6px;
+  }
+  .hud-hand-val {
+    min-width: 56px;
+    font-size: 12px;
+  }
+  .hud-hand-tag {
+    font-size: 9px;
+    padding: 1px 4px;
+  }
+}
+
+
 

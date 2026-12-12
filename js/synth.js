@@ -3,7 +3,7 @@
  * Designed for iPad Safari / tablet PWAs (unlocks cleanly on first user tap).
  */
 
-import { midiToFreq } from './theory.js';
+import { midiToFreq } from './theory.js?v=6';
 
 export class PianoSynth {
   constructor() {
@@ -80,34 +80,35 @@ export class PianoSynth {
    * Soft wooden metronome click (higher accent on downbeat).
    */
   playMetronomeClick(isDownbeat = false) {
-    if (!this.metronomeEnabled) return;
+    if (!this.metronomeEnabled) return false;
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx) return false;
 
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(isDownbeat ? 1180 : 860, now);
-    osc.frequency.exponentialRampToValueAtTime(isDownbeat ? 520 : 400, now + 0.035);
+    osc.frequency.setValueAtTime(isDownbeat ? 2600 : 2100, now);
+    osc.frequency.exponentialRampToValueAtTime(isDownbeat ? 1750 : 1450, now + 0.022);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(isDownbeat ? 0.32 : 0.18, now + 0.003);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+    gain.gain.linearRampToValueAtTime(isDownbeat ? 0.22 : 0.14, now + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
 
     osc.connect(gain);
     gain.connect(this.master);
     osc.start(now);
-    osc.stop(now + 0.05);
+    osc.stop(now + 0.032);
+    return true;
   }
 
   /**
    * Soft wood-block click specifically for count-in preparation (5-4-3-2-1).
    */
   playCountInClick(isFinalCount = false) {
-    if (!this.enabled && !this.metronomeEnabled) return;
+    if (!this.enabled && !this.metronomeEnabled) return false;
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx) return false;
 
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -124,10 +125,38 @@ export class PianoSynth {
     gain.connect(this.master);
     osc.start(now);
     osc.stop(now + 0.048);
+    return true;
   }
 
   /**
-   * Subtle tactile click sound for hit feedback (optional polish).
+   * High-band (3.4 kHz) soft tick for Piano Latency Sync calibration.
+   * Cleanly audible to the player while staying far above the <1 kHz low-band
+   * piano attack detector so the tablet speaker never self-triggers Sync.
+   */
+  playSyncClick(isLeadIn = false) {
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(isLeadIn ? 3100 : 3550, now);
+    osc.frequency.exponentialRampToValueAtTime(isLeadIn ? 2700 : 3150, now + 0.018);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(isLeadIn ? 0.13 : 0.18, now + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.026);
+    return true;
+  }
+
+  /**
+   * Subtle tactile click sound for hit feedback (Tap Rhythm Test).
    */
   playHitTick() {
     const ctx = this.ensureContext();
