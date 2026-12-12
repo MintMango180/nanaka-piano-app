@@ -1,10 +1,10 @@
 /**
  * Pure DSP primitives for acoustic upright piano polyphonic pitch detection.
- * Zero DOM dependencies so every acoustic edge case (bass inharmonicity,
- * two-hand chords, octave bleed, repeated notes, room noise) is unit-testable.
+ * Hardened against tablet MEMS microphone room noise, Rayleigh FFT variance,
+ * 50/60 Hz mains hum, octave bleed, and speaker click transients.
  */
 
-import { midiToFreq } from './theory.js';
+import { midiToFreq } from './theory.js?v=5';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
@@ -20,6 +20,7 @@ export function midiToNoteName(midi) {
  * Compute RMS amplitude of a time-domain slice (most recent `winLen` samples).
  */
 export function computeRms(timeBuf, winLen = timeBuf.length) {
+  if (!timeBuf || timeBuf.length === 0) return 0;
   const n = Math.min(timeBuf.length, Math.max(1, winLen));
   const start = timeBuf.length - n;
   let sum = 0;
@@ -32,8 +33,7 @@ export function computeRms(timeBuf, winLen = timeBuf.length) {
 
 /**
  * Windowed Goertzel single-frequency DFT magnitude in dB.
- * Gives exact frequency resolution in the piano bass register (A0–C3)
- * where fixed FFT bins (~5.86 Hz) are wider than a semitone.
+ * Used strictly for relative harmonic comparisons in the deep bass register (A0–D3).
  */
 export function computeGoertzelDb(timeBuf, sampleRate, targetFreq, winLen = 8192) {
   if (!timeBuf || timeBuf.length === 0 || targetFreq <= 0 || targetFreq >= sampleRate * 0.48) {
@@ -50,7 +50,6 @@ export function computeGoertzelDb(timeBuf, sampleRate, targetFreq, winLen = 8192
   const invNm1 = n > 1 ? (2 * Math.PI) / (n - 1) : 0;
 
   for (let i = 0; i < n; i++) {
-    // Hann window prevents spectral leakage from adjacent semitones
     const w = 0.5 * (1 - Math.cos(invNm1 * i));
     s0 = timeBuf[start + i] * w + coeff * s1 - s2;
     s2 = s1;
@@ -58,16 +57,14 @@ export function computeGoertzelDb(timeBuf, sampleRate, targetFreq, winLen = 8192
   }
 
   const power = Math.max(1e-18, s1 * s1 + s2 * s2 - coeff * s1 * s2);
-  // Normalize by coherent Hann window gain (0.5 * n) so scale matches Web Audio dBFS
-  const mag = (2 * Math.sqrt(power)) / (n * 0.5);
+  const mag = (2 * Math.sqrt(power)) / n;
   return 20 * Math.log10(Math.max(1e-6, mag));
 }
 
 /**
- * Peak value in a spectrum array around `freq` within ±centsTol (default ±38 cents
- * to accommodate upright piano stretched tuning and string inharmonicity).
+ * Peak value in a spectrum array around `freq` within ±centsTol.
  */
-export function peakAroundFreq(buf, freq, binHz, centsTol = 38) {
+export function peakAroundFreq(buf, freq, binHz, centsTol = 35) {
   if (!buf || !buf.length || freq <= 0 || binHz <= 0) return -120;
   const ratio = Math.pow(2, centsTol / 1200) - 1;
   const center = Math.round(freq / binHz);
@@ -83,40 +80,37 @@ export function peakAroundFreq(buf, freq, binHz, centsTol = 38) {
 }
 
 /**
- * Local spectral floor (dB) around `freq`, excluding the immediate peak collar
- * so local SNR measures genuine tonal prominence above room noise or percussive thumps.
+ * Local spectral floor (dB) around `freq` computed in linear power (not mean of dB!)
+ * so Rayleigh spectral nulls never artificially depress the noise floor estimate.
  */
 export function localFloorDb(freqBuf, freq, binHz) {
   if (!freqBuf || !freqBuf.length || freq <= 0 || binHz <= 0) return -100;
   const center = Math.round(freq / binHz);
   const outer = Math.max(8, Math.round((freq * 0.14) / binHz));
-  const inner = Math.max(2, Math.round((freq * 0.032) / binHz));
+  const inner = Math.max(2, Math.round((freq * 0.034) / binHz));
   const lo = Math.max(1, center - outer);
   const hi = Math.min(freqBuf.length - 1, center + outer);
 
-  let sum = 0;
+  let powerSum = 0;
   let count = 0;
   for (let i = lo; i <= hi; i++) {
     if (Math.abs(i - center) <= inner) continue;
     const v = freqBuf[i];
     if (Number.isFinite(v)) {
-      sum += v;
+      powerSum += Math.pow(10, Math.max(-120, v) / 10);
       count++;
     }
   }
-  return count > 0 ? sum / count : -96;
+  return count > 0 ? 10 * Math.log10(Math.max(1e-12, powerSum / count)) : -96;
 }
 
-export function localSnrDb(freqBuf, freq, binHz, sampleRate = 48000, centsTol = 38) {
+export function localSnrDb(freqBuf, freq, binHz, sampleRate = 48000, centsTol = 35) {
   if (freq <= 0 || freq > sampleRate * 0.45) return -20;
   return peakAroundFreq(freqBuf, freq, binHz, centsTol) - localFloorDb(freqBuf, freq, binHz);
 }
 
 /**
- * Multi-harmonic Goertzel energy (2f, 3f, 4f) for deep bass semitone discrimination.
- * In the piano bass register (A0–D3), fundamental frequencies are only 2–8 Hz apart
- * (below single-frame FFT separation), while 2f/3f/4f partials are 8–32 Hz apart
- * AND acoustically stronger on upright pianos.
+ * Multi-harmonic Goertzel energy (2f, 3f, 4f) for deep bass semitone discrimination (A0–D3).
  */
 export function bassHarmonicScoreDb(midi, freqBuf, timeBuf, sampleRate, binHz) {
   const f1 = midiToFreq(midi);
@@ -133,54 +127,56 @@ export function bassHarmonicScoreDb(midi, freqBuf, timeBuf, sampleRate, binHz) {
 }
 
 /**
- * Evaluate harmonic evidence for a specific piano MIDI pitch using:
- * - Multi-harmonic Goertzel (2f/3f/4f) for deep upright bass semitone contrast (< 150 Hz)
- * - High-resolution FFT with upright inharmonicity tolerance for 1st, 2nd & 3rd partials
- * - Positive spectral onset delta (`rise1`, `rise2`, `rise3`) for repeated notes & sustain bleed
+ * Evaluate harmonic & onset evidence for a target piano MIDI pitch.
  */
 export function analyzeNoteEvidence(midi, {
   freqBuf,
-  deltaBuf,
+  deltaBuf = null,
+  roomFloorBuf = null,
   timeBuf = null,
   sampleRate = 48000,
   binHz = sampleRate / 8192,
 }) {
   const f1 = midiToFreq(midi);
-  const isDeepBass = f1 < 150; // Below D3 (where f1 semitones are < 9 Hz apart)
+  const isDeepBass = f1 < 150; // Below D3
   const isBass = midi < 55;    // Below G3
 
-  // Upright piano bass strings have measurable inharmonicity (higher partials run slightly sharp)
-  const tol1 = isBass ? 42 : 36;
-  const tol2 = isBass ? 48 : 40;
-  const tol3 = isBass ? 56 : 44;
+  const tol1 = isBass ? 40 : 34;
+  const tol2 = isBass ? 46 : 38;
+  const tol3 = isBass ? 54 : 42;
 
-  let peak1 = peakAroundFreq(freqBuf, f1, binHz, tol1);
-  let snr1 = peak1 - localFloorDb(freqBuf, f1, binHz);
+  const peak1 = peakAroundFreq(freqBuf, f1, binHz, tol1);
+  const snr1 = peak1 - localFloorDb(freqBuf, f1, binHz);
 
-  // Discriminate deep upright bass notes via 2f/3f/4f harmonic contrast vs adjacent semitones
+  const peak2 = peakAroundFreq(freqBuf, f1 * 2, binHz, tol2);
+  const snr2 = localSnrDb(freqBuf, f1 * 2, binHz, sampleRate, tol2);
+  const snr3 = localSnrDb(freqBuf, f1 * 3, binHz, sampleRate, tol3);
+
+  // Height above calibrated room spectrum (prevents A/C or 50/60Hz mains hum from posing as a note)
+  let aboveRoom1 = 24;
+  let aboveRoom2 = 24;
+  if (roomFloorBuf && roomFloorBuf.length === freqBuf.length) {
+    const room1 = peakAroundFreq(roomFloorBuf, f1, binHz, tol1);
+    const room2 = peakAroundFreq(roomFloorBuf, f1 * 2, binHz, tol2);
+    aboveRoom1 = peak1 - room1;
+    aboveRoom2 = peak2 - room2;
+  }
+
   let bassProminence = null;
   if (isDeepBass) {
     const scoreTarget = bassHarmonicScoreDb(midi, freqBuf, timeBuf, sampleRate, binHz);
     const scorePrev = bassHarmonicScoreDb(midi - 1, freqBuf, timeBuf, sampleRate, binHz);
     const scoreNext = bassHarmonicScoreDb(midi + 1, freqBuf, timeBuf, sampleRate, binHz);
     bassProminence = scoreTarget - Math.max(scorePrev, scoreNext);
-    if (timeBuf && timeBuf.length >= 2048) {
-      peak1 = Math.max(peak1, computeGoertzelDb(timeBuf, sampleRate, f1));
-    }
   }
-
-  const peak2 = peakAroundFreq(freqBuf, f1 * 2, binHz, tol2);
-  const snr2 = localSnrDb(freqBuf, f1 * 2, binHz, sampleRate, tol2);
-  const snr3 = localSnrDb(freqBuf, f1 * 3, binHz, sampleRate, tol3);
 
   const rise1 = deltaBuf ? peakAroundFreq(deltaBuf, f1, binHz, tol1) : 0;
   const rise2 = deltaBuf ? peakAroundFreq(deltaBuf, f1 * 2, binHz, tol2) : 0;
   const rise3 = deltaBuf ? peakAroundFreq(deltaBuf, f1 * 3, binHz, tol3) : 0;
 
-  // Adjacent semitone rejection (prevents adjacent wrong key from bleeding into target)
   const neighborSnr = Math.max(
-    localSnrDb(freqBuf, midiToFreq(midi - 1), binHz, sampleRate, 28),
-    localSnrDb(freqBuf, midiToFreq(midi + 1), binHz, sampleRate, 28),
+    localSnrDb(freqBuf, midiToFreq(midi - 1), binHz, sampleRate, 26),
+    localSnrDb(freqBuf, midiToFreq(midi + 1), binHz, sampleRate, 26),
   );
 
   return {
@@ -193,6 +189,8 @@ export function analyzeNoteEvidence(midi, {
     snr1,
     snr2,
     snr3,
+    aboveRoom1,
+    aboveRoom2,
     rise1,
     rise2,
     rise3,
@@ -202,129 +200,154 @@ export function analyzeNoteEvidence(midi, {
 }
 
 /**
- * Score-informed polyphonic note match check tuned for acoustic upright pianos.
- * Returns { matched, confidence, reason } for a single expected MIDI note.
+ * Score-informed polyphonic note match check tuned for acoustic upright pianos
+ * with strict room-noise & stationary-hum rejection.
  */
 export function evaluateTargetMidi(midi, ctx, options = {}) {
   const {
     freqBuf,
     deltaBuf,
-    timeBuf,
+    roomFloorBuf = null,
+    timeBuf = null,
     sampleRate = 48000,
     binHz = sampleRate / 8192,
     hasGlobalAttack = false,
     hasStrongAttack = false,
-    sensitivityBias = 0, // -3 dB (more sensitive) to +3 dB (stricter)
+    sensitivityBias = 0, // -2.5 dB (more sensitive) to +3.5 dB (stricter)
   } = ctx;
 
   const {
     requireFreshAttack = true,
     isRepeat = false,
-    chordPeers = [], // Other MIDI pitches expected simultaneously in this chord
+    chordPeers = [],
   } = options;
 
-  const ev = analyzeNoteEvidence(midi, { freqBuf, deltaBuf, timeBuf, sampleRate, binHz });
+  const ev = analyzeNoteEvidence(midi, {
+    freqBuf, deltaBuf, roomFloorBuf, timeBuf, sampleRate, binHz,
+  });
 
-  // Deep bass upright check: reject immediately if an adjacent bass semitone dominates
-  if (ev.isDeepBass && ev.bassProminence !== null && ev.bassProminence < 2.2) {
+  // 1. Must rise clearly above the calibrated quiet-room spectrum at this pitch
+  const minRoomRise = 10.5 + sensitivityBias;
+  const clearsRoom = ev.isBass
+    ? (ev.aboveRoom1 >= minRoomRise - 2 || ev.aboveRoom2 >= minRoomRise)
+    : (ev.aboveRoom1 >= minRoomRise);
+  if (!clearsRoom) {
+    return { matched: false, confidence: 0, reason: 'below-room-spectrum', ev };
+  }
+
+  // 2. Deep bass upright semitone contrast (C2 vs C#2)
+  if (ev.isDeepBass && ev.bassProminence !== null && ev.bassProminence < 2.8) {
     return { matched: false, confidence: 0, reason: 'bass-semitone-bleed', ev };
   }
 
-  // Presence thresholds tuned for upright acoustics:
-  // Upright bass notes often have weaker f1 than f2/f3, while treble notes have strong f1.
-  const floorDb = -74 + sensitivityBias;
+  // 3. Harmonic piano signature (rejects broadband noise, speech, and random Rayleigh spikes)
+  const floorDb = -68 + sensitivityBias;
   let strongPresence = false;
 
   if (ev.isBass) {
-    const bassHarmonicCore = ev.snr2 >= (8.5 + sensitivityBias) && ev.snr3 >= (5.5 + sensitivityBias);
-    const bassFundCore = ev.snr1 >= (6.0 + sensitivityBias) && ev.peak1 > (floorDb - 4);
-    strongPresence = (bassFundCore && (ev.snr2 >= (7.0 + sensitivityBias) || ev.snr1 >= (12.0 + sensitivityBias)))
-      || (bassHarmonicCore && ev.snr1 >= (4.0 + sensitivityBias) && ev.peak2 > floorDb);
+    const bassHarmonicCore = ev.snr2 >= (11.0 + sensitivityBias) && ev.snr3 >= (8.0 + sensitivityBias);
+    const bassFundCore = ev.snr1 >= (8.5 + sensitivityBias) && ev.peak1 > (floorDb - 4);
+    strongPresence = (bassFundCore && (ev.snr2 >= (9.5 + sensitivityBias) || ev.snr1 >= (15.0 + sensitivityBias)))
+      || (bassHarmonicCore && ev.snr1 >= (5.0 + sensitivityBias) && ev.peak2 > floorDb);
   } else if (midi >= 84) {
-    // High treble (C6+): short strings have very strong fundamental and faint upper harmonics
-    strongPresence = ev.snr1 >= (9.5 + sensitivityBias) && ev.peak1 > floorDb;
+    // High treble (C6+): short strings have strong pure fundamental
+    strongPresence = ev.snr1 >= (14.0 + sensitivityBias) && ev.peak1 > floorDb;
   } else {
-    // Core piano range (G3–B5)
-    strongPresence = (ev.snr1 >= (9.5 + sensitivityBias) && ev.peak1 > floorDb)
-      || (ev.snr1 >= (7.0 + sensitivityBias) && ev.snr2 >= (8.5 + sensitivityBias) && ev.peak1 > (floorDb - 2));
+    // Core piano range (G3–B5): requires harmonic confirmation OR unmistakable tonal prominence
+    const withHarmonic = ev.snr1 >= (11.5 + sensitivityBias)
+      && (ev.snr2 >= (7.5 + sensitivityBias) || ev.snr3 >= (6.5 + sensitivityBias))
+      && ev.peak1 > floorDb;
+    const pureStrong = ev.snr1 >= (17.0 + sensitivityBias) && ev.peak1 > (floorDb + 2);
+    strongPresence = withHarmonic || pureStrong;
   }
 
   if (!strongPresence) {
     return { matched: false, confidence: 0, reason: 'below-presence', ev };
   }
 
-  // Wrong-note semitone guard (unless the adjacent semitone is intentionally part of this chord!)
+  // 4. Wrong-note adjacent semitone guard
   const hasAdjacentPeer = chordPeers.includes(midi - 1) || chordPeers.includes(midi + 1);
-  if (!hasAdjacentPeer && !ev.isDeepBass && ev.neighborSnr > ev.snr1 + 4.5 && ev.snr2 < ev.snr1 + 3) {
+  if (!hasAdjacentPeer && !ev.isDeepBass && ev.neighborSnr > ev.snr1 + 3.5 && ev.snr2 < ev.snr1 + 3) {
     return { matched: false, confidence: 0, reason: 'neighbor-stronger', ev };
   }
 
-  // Octave-bleed guard: playing C3 creates a 2nd harmonic at C4 (f = 2*f_sub).
-  // Reject C4 if C3 is actively ringing with strong ODD harmonics (3*f_sub) AND C4 isn't paired with C3 in the chord.
+  // 5. Octave-bleed guard: playing C3 must not falsely trigger C4 via C3's 2nd harmonic
   const octaveBelowExpected = chordPeers.includes(midi - 12);
   if (midi >= 48 && !octaveBelowExpected) {
-    const subEv = analyzeNoteEvidence(midi - 12, { freqBuf, deltaBuf, timeBuf, sampleRate, binHz });
-    const subLooksReal = subEv.snr1 >= 8.0 && subEv.snr3 >= 7.5;
-    const targetLacksOwnOdd = ev.snr3 < 5.5 && ev.rise1 <= subEv.rise1 + 3.0;
+    const subEv = analyzeNoteEvidence(midi - 12, {
+      freqBuf, deltaBuf, roomFloorBuf, timeBuf, sampleRate, binHz,
+    });
+    const subLooksReal = subEv.snr1 >= 9.0 && subEv.snr3 >= 8.5;
+    const targetLacksOwnOdd = ev.snr3 < 6.0 && ev.rise1 <= subEv.rise1 + 3.0;
     if (subLooksReal && targetLacksOwnOdd) {
       return { matched: false, confidence: 0, reason: 'octave-bleed', ev };
     }
   }
 
-  // Fresh attack / repeated-note guard
+  // 6. Genuine fresh onset rise above pre-strike baseline (blocks steady hum & old sustain!)
   if (isRepeat) {
-    const repeatRise = ev.rise1 >= (5.8 + sensitivityBias * 0.5)
-      || ev.rise2 >= (6.2 + sensitivityBias * 0.5)
-      || (hasStrongAttack && (ev.rise1 >= 3.8 || ev.rise2 >= 4.2));
+    const repeatRise = ev.rise1 >= (7.5 + sensitivityBias * 0.5)
+      || ev.rise2 >= (8.0 + sensitivityBias * 0.5)
+      || (hasStrongAttack && (ev.rise1 >= 5.5 || ev.rise2 >= 6.0));
     if (!repeatRise) {
       return { matched: false, confidence: 0, reason: 'repeat-no-attack', ev };
     }
   } else if (requireFreshAttack) {
-    const freshRise = ev.rise1 >= (4.6 + sensitivityBias * 0.5)
-      || ev.rise2 >= (5.2 + sensitivityBias * 0.5)
-      || (ev.isBass && ev.rise3 >= 5.5)
-      || (hasGlobalAttack && (ev.rise1 >= 2.8 || ev.rise2 >= 3.2 || ev.snr1 >= 13.5));
+    const freshRise = ev.rise1 >= (6.8 + sensitivityBias * 0.5)
+      || ev.rise2 >= (7.4 + sensitivityBias * 0.5)
+      || (ev.isBass && ev.rise3 >= 7.8)
+      || (hasGlobalAttack && (ev.rise1 >= 4.8 || ev.rise2 >= 5.2));
     if (!freshRise) {
       return { matched: false, confidence: 0, reason: 'no-fresh-onset', ev };
     }
   }
 
-  const confidence = Math.max(0, Math.min(1, (ev.snr1 + Math.max(0, ev.snr2) * 0.5) / 26));
+  const confidence = Math.max(0, Math.min(1, (ev.snr1 + Math.max(0, ev.snr2) * 0.5) / 28));
   return { matched: true, confidence, reason: 'matched', ev };
 }
 
 /**
- * Detect the single strongest piano key currently sounding (A1–C7) for the live
- * Settings Mic Monitor so the user can test tablet placement before playing.
+ * Detect the single strongest piano key currently sounding (C2–C7) for the live
+ * top-bar Mic pill & Settings monitor so you can see immediately what note the mic hears.
  */
 export function detectMonitorPitch({
   freqBuf,
+  roomFloorBuf = null,
   timeBuf = null,
   sampleRate = 48000,
   binHz = sampleRate / 8192,
-  minSnrDb = 9.5,
+  minSnrDb = 12.5,
 }) {
   let bestMidi = null;
   let bestScore = -Infinity;
 
-  // Scan piano range C2 (36) to C7 (96) using harmonic-sum scoring
   for (let midi = 36; midi <= 96; midi++) {
     const f1 = midiToFreq(midi);
     if (f1 >= sampleRate * 0.44) break;
-    const peak1 = peakAroundFreq(freqBuf, f1, binHz, 36);
-    if (peak1 < -72) continue;
+    const peak1 = peakAroundFreq(freqBuf, f1, binHz, 34);
+    if (peak1 < -67) continue;
+
+    if (roomFloorBuf && roomFloorBuf.length === freqBuf.length) {
+      const room1 = peakAroundFreq(roomFloorBuf, f1, binHz, 34);
+      if (peak1 - room1 < 10.5 && midi >= 55) continue;
+    }
 
     const snr1 = peak1 - localFloorDb(freqBuf, f1, binHz);
     if (snr1 < minSnrDb * 0.65) continue;
 
-    const snr2 = Math.max(0, localSnrDb(freqBuf, f1 * 2, binHz, sampleRate, 42));
-    const snr3 = Math.max(0, localSnrDb(freqBuf, f1 * 3, binHz, sampleRate, 48));
+    const snr2 = Math.max(0, localSnrDb(freqBuf, f1 * 2, binHz, sampleRate, 40));
+    const snr3 = Math.max(0, localSnrDb(freqBuf, f1 * 3, binHz, sampleRate, 46));
 
-    // Harmonic-weighted salience prefers true fundamental over its 2nd harmonic
+    // Require harmonic confirmation in core range so random whistle/noise doesn't flicker a note name
+    const validTone = (midi >= 84 && snr1 >= minSnrDb + 1.5)
+      || (midi >= 55 && snr1 >= minSnrDb && (snr2 >= 6.5 || snr1 >= minSnrDb + 5))
+      || (midi < 55 && snr1 >= 6.5 && snr2 >= 10.5 && snr3 >= 7.0);
+    if (!validTone) continue;
+
     let score = snr1 * 1.0 + snr2 * 0.55 + snr3 * 0.35;
-    if (midi < 55 && snr2 > 8) score += 2.0; // Compensate upright bass roll-off
+    if (midi < 55 && snr2 > 9) score += 2.0;
 
-    if (score > bestScore && (snr1 >= minSnrDb || (midi < 55 && snr1 >= 6 && snr2 >= 10))) {
+    if (score > bestScore) {
       bestScore = score;
       bestMidi = midi;
     }
@@ -334,9 +357,9 @@ export function detectMonitorPitch({
   if (bestMidi !== null && bestMidi >= 48) {
     const subMidi = bestMidi - 12;
     const fSub = midiToFreq(subMidi);
-    const snrSub = localSnrDb(freqBuf, fSub, binHz, sampleRate, 40);
-    const snrSub3 = localSnrDb(freqBuf, fSub * 3, binHz, sampleRate, 48);
-    if (snrSub >= 7.0 && snrSub3 >= 7.5) {
+    const snrSub = localSnrDb(freqBuf, fSub, binHz, sampleRate, 38);
+    const snrSub3 = localSnrDb(freqBuf, fSub * 3, binHz, sampleRate, 46);
+    if (snrSub >= 8.0 && snrSub3 >= 8.5) {
       bestMidi = subMidi;
     }
   }

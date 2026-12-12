@@ -91,8 +91,8 @@ export class RhythmJudge {
     // Subtract hardware/acoustic latency so playing strictly on the beat aligns with 0 ms error
     const adjustedBeat = currentBeat - (this.offsetMs / 1000) * beatsPerSec;
 
-    // Don't start judging while still far back in the count-in
-    if (adjustedBeat < playOriginBeat - 0.35) {
+    // Don't start judging while still inside the count-in
+    if (adjustedBeat < playOriginBeat - 0.16) {
       return { hits, misses };
     }
 

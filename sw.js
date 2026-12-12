@@ -1,18 +1,18 @@
-const CACHE_NAME = 'nanaka-piano-v4';
+const CACHE_NAME = 'nanaka-piano-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css',
+  './styles.css?v=5',
   './manifest.json',
-  './js/app.js',
-  './js/theory.js',
-  './js/scoreEngine.js',
-  './js/renderer.js',
-  './js/library.js',
-  './js/synth.js',
-  './js/dsp.js',
-  './js/micEngine.js',
-  './js/rhythmJudge.js',
+  './js/app.js?v=5',
+  './js/theory.js?v=5',
+  './js/scoreEngine.js?v=5',
+  './js/renderer.js?v=5',
+  './js/library.js?v=5',
+  './js/synth.js?v=5',
+  './js/dsp.js?v=5',
+  './js/micEngine.js?v=5',
+  './js/rhythmJudge.js?v=5',
   './songs/index.json',
   './songs/morning-prelude.json',
   './songs/hanon-finger-warmup.json',
@@ -24,10 +24,17 @@ const CORE_ASSETS = [
   './icons/icon-512.png',
 ];
 
+// Bypass GitHub Pages' 10-minute browser HTTP cache on install so new deploys take effect immediately
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then((cache) => Promise.all(
+        CORE_ASSETS.map((url) =>
+          fetch(new Request(url, { cache: 'no-cache' })).then((res) => {
+            if (res.ok) return cache.put(url, res);
+          })
+        )
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -40,14 +47,14 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Network-first for same-origin GETs, falling back to cache on network failure OR non-OK responses
+// Network-first with ETag revalidation (`cache: 'no-cache'`) so online tablets never serve stale JS
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((res) => {
         if (res.ok) {
           const clone = res.clone();

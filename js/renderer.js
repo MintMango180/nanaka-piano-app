@@ -11,7 +11,7 @@
  *   accidentals, ledger lines, chord second offsets, ties, tuplets, 8va/8vb, pedal
  */
 
-import { KEY_SIG_STEPS } from './theory.js';
+import { KEY_SIG_STEPS } from './theory.js?v=5';
 
 export const DEFAULT_FINGER_COLORS = {
   1: { hex: '#003F88', label: 'Deep Navy' },

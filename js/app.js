@@ -6,11 +6,11 @@
  * Gentle Audio Preview, Scrubber, Tap Test, and End-of-Song Completion Card.
  */
 
-import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js';
-import { ScoreLibrary } from './library.js';
-import { PianoSynth } from './synth.js';
-import { MicEngine } from './micEngine.js';
-import { RhythmJudge } from './rhythmJudge.js';
+import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js?v=5';
+import { ScoreLibrary } from './library.js?v=5';
+import { PianoSynth } from './synth.js?v=5';
+import { MicEngine } from './micEngine.js?v=5';
+import { RhythmJudge } from './rhythmJudge.js?v=5';
 
 const dom = {
   songTitle: document.getElementById('songTitle'),
@@ -259,7 +259,7 @@ function startWithCountIn(targetBeat, { resetStats = true } = {}) {
   if (countIn > 0) {
     state.lastCountInNum = countIn;
     setHud('countin', String(countIn), comboDisplay);
-    if (state.micActive) mic.suppressFor(80);
+    if (state.micActive) mic.suppressFor(195);
     synth.playCountInClick(countIn === 1);
   } else {
     setHud('idle', state.micActive ? 'LISTENING' : 'PLAYING', comboDisplay);
@@ -272,6 +272,7 @@ function handleRestart() {
   const origin = getStartOriginBeat();
   if (state.playing) {
     synth.ensureContext();
+    mic.resumeIfNeeded();
     startWithCountIn(origin, { resetStats: true });
   } else {
     resetPlaybackState(origin);
@@ -282,12 +283,17 @@ function handleRestart() {
    Microphone Toggle & Calibration
    ========================================================================== */
 
-function syncMicButtonUI() {
-  dom.micBtn.classList.toggle('active', state.micActive && !mic.calibrating);
-  dom.micBtn.classList.toggle('calibrating', state.micActive && mic.calibrating);
+function syncMicButtonUI(liveNoteName = null) {
+  const isBusy = mic.starting || (state.micActive && mic.calibrating);
+  dom.micBtn.classList.toggle('active', state.micActive && !isBusy);
+  dom.micBtn.classList.toggle('calibrating', isBusy);
   dom.micBtn.setAttribute('aria-pressed', state.micActive ? 'true' : 'false');
 
-  if (!state.micActive) {
+  if (mic.starting) {
+    dom.micBtnLabel.textContent = 'Asking…';
+    dom.micMonitorText.textContent = 'Waiting for microphone permission…';
+    dom.micMonitorNote.textContent = '…';
+  } else if (!state.micActive) {
     dom.micBtnLabel.textContent = 'Mic';
     dom.micMonitorText.textContent = 'Mic off — tap Mic pill to listen';
     dom.micMonitorNote.textContent = '—';
@@ -295,16 +301,18 @@ function syncMicButtonUI() {
   } else if (mic.calibrating) {
     dom.micBtnLabel.textContent = 'Calib…';
     dom.micMonitorText.textContent = 'Calibrating quiet room noise…';
+    dom.micMonitorNote.textContent = '…';
   } else {
-    dom.micBtnLabel.textContent = 'Live';
+    dom.micBtnLabel.textContent = liveNoteName ? `Live · ${liveNoteName}` : 'Live';
   }
 }
 
 async function toggleMic() {
+  if (mic.starting) return;
+
   if (state.micActive) {
     mic.stop();
     state.micActive = false;
-    // Restore user's guide piano sound preference if we auto-muted it
     if (state.guideAudioBeforeMic !== null) {
       synth.enabled = state.guideAudioBeforeMic;
       dom.optGuideAudio.checked = synth.enabled;
@@ -316,12 +324,17 @@ async function toggleMic() {
     return;
   }
 
+  // Show immediate synchronous feedback on frame 1 so Xiaomi/iPad users see tap registered
+  dom.micBtn.classList.add('calibrating');
+  dom.micBtnLabel.textContent = 'Asking…';
+  showToast('Requesting microphone access…');
+
   try {
-    const sharedCtx = synth.ensureContext();
-    await mic.start(sharedCtx);
+    // Unlock playback synth too (non-blocking), while MicEngine uses its own dedicated context
+    synth.ensureContext();
+    await mic.start();
     state.micActive = true;
 
-    // Disable Tap Test if it was active
     if (state.tapTestMode) {
       state.tapTestMode = false;
       dom.optTapTest.checked = false;
@@ -342,15 +355,16 @@ async function toggleMic() {
 
     mic.startCalibration(850, () => {
       syncMicButtonUI();
-      showToast('Mic ready · Guide piano muted (play your upright!)');
+      showToast('Mic ready · Strike any key to see Live note');
       if (!state.playing) setHud('idle', 'PLAY PIANO', 0);
     });
     syncMicButtonUI();
   } catch (err) {
     console.error('Mic error:', err);
     state.micActive = false;
+    dom.micBtn.classList.remove('calibrating', 'active');
     syncMicButtonUI();
-    showToast(err.message || 'Could not access microphone');
+    showToast(err?.message || 'Could not access microphone');
   }
 }
 
@@ -520,6 +534,7 @@ function updateScrubberUI() {
 function togglePlay() {
   if (!state.score) return;
   synth.ensureContext();
+  mic.resumeIfNeeded();
   hideCompletionCard();
 
   if (!state.playing) {
@@ -592,20 +607,24 @@ function animationLoop(ts) {
   const nowSec = ts / 1000;
   const nowMs = performance.now();
 
-  // Sample microphone every frame when active (also updates Settings live monitor when popover is open)
+  // Sample microphone every frame when active (updates both top-bar Live · C4 pill and Settings monitor)
   if (state.micActive) {
+    const telemetry = mic.sample(nowMs);
+    const heardName = telemetry.monitorNote?.name || null;
+    if (!telemetry.calibrating) {
+      syncMicButtonUI(heardName);
+    }
     const popoverOpen = !dom.settingsPopover.classList.contains('hidden');
-    const telemetry = mic.sample(nowMs, { updateMonitor: popoverOpen });
     if (popoverOpen) {
       dom.micMeterFill.style.width = `${Math.round(telemetry.level01 * 100)}%`;
       if (telemetry.calibrating) {
         dom.micMonitorText.textContent = 'Calibrating quiet room noise…';
         dom.micMonitorNote.textContent = '…';
-      } else if (telemetry.monitorNote) {
+      } else if (heardName) {
         dom.micMonitorText.textContent = 'Listening · Piano heard';
-        dom.micMonitorNote.textContent = telemetry.monitorNote.name;
+        dom.micMonitorNote.textContent = heardName;
       } else {
-        dom.micMonitorText.textContent = 'Listening · Play any key to test';
+        dom.micMonitorText.textContent = 'Listening · Quiet (play a key)';
         dom.micMonitorNote.textContent = '—';
       }
     }
@@ -628,12 +647,13 @@ function animationLoop(ts) {
         state.lastCountInNum = remaining;
         const comboVal = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
         setHud('countin', String(remaining), comboVal);
-        if (state.micActive) mic.suppressFor(80);
+        if (state.micActive) mic.suppressFor(195);
         synth.playCountInClick(remaining === 1);
       }
     } else {
       if (state.lastCountInNum !== null) {
         state.lastCountInNum = null;
+        if (state.micActive) mic.resetTriggers();
         if (dom.hudJudge.dataset.state === 'countin') {
           const comboVal = (state.micActive || state.tapTestMode) ? judge.combo : state.previewCombo;
           setHud('idle', state.micActive ? 'LISTENING' : (state.tapTestMode ? 'TAP ON BEAT' : 'PLAYING'), comboVal);
@@ -647,7 +667,7 @@ function animationLoop(ts) {
         const key = `${m.index}:${localPulse}`;
         if (key !== state.lastPulseKey) {
           state.lastPulseKey = key;
-          if (state.micActive) mic.suppressFor(75);
+          if (state.micActive) mic.suppressFor(190);
           synth.playMetronomeClick(localPulse === 0);
         }
       }
@@ -1596,7 +1616,16 @@ async function boot() {
   state.countInBeats = prefs.countInBeats ?? 5;
   state.handMode = prefs.handMode || 'both';
 
-  mic.setSensitivity(prefs.micSensitivity ?? 0.65);
+  // One-time migration from initial v4 0.65 default to balanced 0.55 upright preset
+  let initSens = prefs.micSensitivity ?? 0.55;
+  if (!prefs.micEngineV5 && initSens === 0.65) {
+    initSens = 0.55;
+    library.updatePrefs({ micSensitivity: 0.55, micEngineV5: true });
+  } else if (!prefs.micEngineV5) {
+    library.updatePrefs({ micEngineV5: true });
+  }
+
+  mic.setSensitivity(initSens);
   judge.configure({
     handMode: state.handMode,
     offsetMs: prefs.micOffsetMs ?? 40,
@@ -1624,7 +1653,17 @@ async function boot() {
   renderLibraryDrawer();
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let refreshing = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !refreshing && !state.playing && !state.micActive) {
+        refreshing = true;
+        window.location.reload();
+      }
+    });
+    navigator.serviceWorker.register('./sw.js?v=5')
+      .then(reg => reg.update().catch(() => {}))
+      .catch(() => {});
   }
 
   requestAnimationFrame(animationLoop);

@@ -286,4 +286,87 @@ test('RhythmJudge applies +40ms latency offset, hand filter (RH only), and compu
   assert.equal(summary.accuracy, 57); // round((1 + 0.7) / 3 * 100)
 });
 
+test('Zero false-positive hits across 2,000 frames of iPad room noise + 60/120/180 Hz A/C hum', () => {
+  const bins = FFT_SIZE / 2;
+  const smoothPower = new Float32Array(bins).fill(Math.pow(10, -68 / 10));
+  const smoothFreq = new Float32Array(bins).fill(-68);
+  const baselineFreq = new Float32Array(bins).fill(-68);
+  const onsetDelta = new Float32Array(bins);
+  const roomFloor = new Float32Array(bins).fill(-95);
+
+  // Deterministic PRNG simulating Rayleigh periodogram noise + steady room hum peaks
+  let seed = 424242;
+  const rand01 = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return Math.max(1e-8, seed / 0xffffffff);
+  };
+
+  const humBins = [60, 120, 180, 240, 261.63].map(f => Math.round(f / BIN_HZ)); // includes hum right on Middle C!
+
+  const stepNoiseFrame = (recordCalibration = false) => {
+    for (let i = 0; i < bins; i++) {
+      // Pink-tilted room noise (-62 dBFS in bass tapering to -72 dBFS in treble) + Rayleigh variance
+      const meanDb = -62 - 6 * Math.log10(1 + i / 40);
+      let rawPow = Math.pow(10, meanDb / 10) * (-Math.log(rand01()));
+      if (humBins.includes(i)) {
+        // Strong steady room fan / mains hum right on C4 (261.6 Hz) and harmonics!
+        rawPow += Math.pow(10, -48 / 10);
+      }
+
+      const smPow = smoothPower[i] * 0.52 + rawPow * 0.48;
+      smoothPower[i] = smPow;
+      const smDb = 10 * Math.log10(Math.max(1e-12, smPow));
+      smoothFreq[i] = smDb;
+
+      const baseDb = baselineFreq[i];
+      const rise = smDb - baseDb;
+      baselineFreq[i] = baseDb + rise * (rise > 5.5 ? 0.018 : 0.12);
+      onsetDelta[i] = Math.max(onsetDelta[i] * 0.83, Math.max(0, rise));
+
+      if (recordCalibration && smDb > roomFloor[i]) {
+        roomFloor[i] = smDb;
+      }
+    }
+  };
+
+  // 45 frames (~0.75s) of quiet-room calibration
+  for (let f = 0; f < 45; f++) stepNoiseFrame(true);
+
+  let falseHits = 0;
+  const testMidis = [48, 55, 60, 64, 67, 72]; // C3, G3, C4 (on hum!), E4, G4, C5
+  const streaks = new Map();
+
+  for (let frame = 0; frame < 2000; frame++) {
+    stepNoiseFrame(false);
+    for (const midi of testMidis) {
+      const res = evaluateTargetMidi(midi, {
+        freqBuf: smoothFreq,
+        deltaBuf: onsetDelta,
+        roomFloorBuf: roomFloor,
+        sampleRate: SAMPLE_RATE,
+        binHz: BIN_HZ,
+        hasGlobalAttack: false,
+        hasStrongAttack: false,
+        sensitivityBias: -1.2, // Even at high 75% sensitivity!
+      });
+      const st = res.matched ? (streaks.get(midi) || 0) + 1 : 0;
+      streaks.set(midi, st);
+      if (st >= 2) falseHits++;
+    }
+
+    // Monitor pitch must ALSO stay completely quiet (null) in room noise + hum!
+    if (frame % 25 === 0) {
+      const mon = detectMonitorPitch({
+        freqBuf: smoothFreq,
+        roomFloorBuf: roomFloor,
+        sampleRate: SAMPLE_RATE,
+        binHz: BIN_HZ,
+      });
+      assert.equal(mon, null, `Monitor falsely displayed ${mon?.name} during room noise`);
+    }
+  }
+
+  assert.equal(falseHits, 0, `Expected 0 false hits in 2000 noise frames, got ${falseHits}`);
+});
+
 console.log(`\nAll ${passed} upright-piano DSP & rhythm judgment tests passed!`);

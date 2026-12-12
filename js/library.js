@@ -5,8 +5,8 @@
  * and colorblind-safe palette & practice preferences.
  */
 
-import { compileScore, normalizeScoreInput } from './scoreEngine.js';
-import { DEFAULT_FINGER_COLORS } from './renderer.js';
+import { compileScore, normalizeScoreInput } from './scoreEngine.js?v=5';
+import { DEFAULT_FINGER_COLORS } from './renderer.js?v=5';
 
 const STORAGE_KEY = 'nanaka_piano_library_v1';
 
@@ -42,7 +42,7 @@ function createDefaultState() {
       scoreSize: 'compact',    // 'compact' | 'medium' | 'large'
       countInBeats: 5,         // 0 | 3 | 5
       handMode: 'both',        // 'both' | 'rh' | 'lh'
-      micSensitivity: 0.65,    // 0..1
+      micSensitivity: 0.55,    // 0..1
       micOffsetMs: 40,         // -120..150 ms
       micStrictness: 'easy',   // 'easy' | 'normal'
     },
