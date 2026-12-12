@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nanaka-piano-v2';
+const CACHE_NAME = 'nanaka-piano-v3';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -95,6 +95,26 @@
         <button id="openImportBtn" class="solid-btn" type="button">+ JSON</button>
       </div>
 
+      <!-- Sort & Quick Filter Bar -->
+      <div class="drawer-controls">
+        <div id="filterChips" class="filter-chips" role="tablist" aria-label="Filter scores">
+          <button type="button" class="chip-btn active" data-filter="all">All</button>
+          <button type="button" class="chip-btn" data-filter="favorites">★ Fav</button>
+          <button type="button" class="chip-btn" data-filter="beginner">Beginner</button>
+          <button type="button" class="chip-btn" data-filter="intermediate">Interm.</button>
+          <button type="button" class="chip-btn" data-filter="custom">Custom</button>
+        </div>
+        <div class="sort-row">
+          <label class="sort-label" for="sortSelect">Sort</label>
+          <select id="sortSelect" class="compact-select sort-select" aria-label="Sort scores">
+            <option value="custom">Custom Order</option>
+            <option value="title">Title (A–Z)</option>
+            <option value="difficulty">Difficulty</option>
+            <option value="recent">Newest First</option>
+          </select>
+        </div>
+      </div>
+
       <!-- Inline Import Panel (hidden until + JSON clicked) -->
       <div id="importPanel" class="import-panel hidden">
         <div class="import-head">
@@ -135,6 +155,25 @@
         <div class="slider-row">
           <input id="tempoSlider" type="range" min="50" max="125" step="5" value="100" />
           <button id="tempoResetBtn" class="mini-btn" type="button">100%</button>
+        </div>
+      </div>
+
+      <div class="popover-section">
+        <div class="popover-row">
+          <span class="popover-label">Count-In</span>
+          <div id="countInGroup" class="seg-group" role="group" aria-label="Count-in beats">
+            <button type="button" class="seg-btn" data-countin="0">Off</button>
+            <button type="button" class="seg-btn" data-countin="3">3</button>
+            <button type="button" class="seg-btn active" data-countin="5">5</button>
+          </div>
+        </div>
+        <div class="popover-row">
+          <span class="popover-label">Score Size</span>
+          <div id="scoreSizeGroup" class="seg-group" role="group" aria-label="Score display size">
+            <button type="button" class="seg-btn active" data-size="compact">Compact</button>
+            <button type="button" class="seg-btn" data-size="medium">Medium</button>
+            <button type="button" class="seg-btn" data-size="large">Large</button>
+          </div>
         </div>
       </div>
 

@@ -1,7 +1,8 @@
 /**
- * Nanaka Piano — Main Single-Screen Application Controller (Phase 1).
+ * Nanaka Piano — Main Single-Screen Application Controller.
  * Coordinates the Universal Score Engine, Zen Concert v4 Canvas Renderer,
- * Grouped Scores Library Drawer, Gentle Audio Preview, Scrubber, and Tap Test.
+ * Grouped Scores Library (with sort, filter & custom reordering),
+ * 5-Count Countdown (start, restart, loop), Gentle Audio Preview, Scrubber, and Tap Test.
  */
 
 import { ScoreRenderer, DEFAULT_FINGER_COLORS } from './renderer.js';
@@ -40,6 +41,8 @@ const dom = {
   libraryDrawer: document.getElementById('libraryDrawer'),
   closeDrawerBtn: document.getElementById('closeDrawerBtn'),
   searchInput: document.getElementById('searchInput'),
+  filterChips: document.getElementById('filterChips'),
+  sortSelect: document.getElementById('sortSelect'),
   openImportBtn: document.getElementById('openImportBtn'),
   importPanel: document.getElementById('importPanel'),
   closeImportBtn: document.getElementById('closeImportBtn'),
@@ -56,6 +59,8 @@ const dom = {
   tempoDetail: document.getElementById('tempoDetail'),
   tempoSlider: document.getElementById('tempoSlider'),
   tempoResetBtn: document.getElementById('tempoResetBtn'),
+  countInGroup: document.getElementById('countInGroup'),
+  scoreSizeGroup: document.getElementById('scoreSizeGroup'),
   loopStartSelect: document.getElementById('loopStartSelect'),
   loopEndSelect: document.getElementById('loopEndSelect'),
   loopApplyBtn: document.getElementById('loopApplyBtn'),
@@ -81,14 +86,18 @@ const state = {
   playing: false,
   currentBeat: 0,
   lastBeat: -0.001,
+  playOriginBeat: 0,      // Active playback/judgment start beat (currentBeat < playOriginBeat => count-in)
+  countInBeats: 5,        // Default 5-count preparation (0 | 3 | 5)
   tempoScale: 1.0,
-  loopRange: null, // { startMeasureIdx, endMeasureIdx, startBeat, endBeat }
+  loopRange: null,        // { startMeasureIdx, endMeasureIdx, startBeat, endBeat }
   tapTestMode: false,
   combo: 0,
   judgedIds: new Set(),
   lastPulseKey: null,
+  lastCountInNum: null,
   expandedToolId: null,
   swapFingerSelection: null,
+  dragScoreId: null,
   toastTimer: null,
 };
 
@@ -110,25 +119,74 @@ function setHud(stateKey, text, comboVal = state.combo) {
   dom.hudJudge.textContent = text;
   dom.hudJudge.classList.remove('pop');
   if (stateKey !== 'idle') {
-    // Force reflow so crisp clicky pop replays every beat
     void dom.hudJudge.offsetWidth;
     dom.hudJudge.classList.add('pop');
   }
   dom.hudCombo.textContent = comboVal > 0 ? `${comboVal} COMBO` : '—';
 }
 
+function getStartOriginBeat() {
+  return state.loopRange ? state.loopRange.startBeat : 0;
+}
+
+/**
+ * Reset cleanly to a paused starting position (no count-in until Play is tapped).
+ */
 function resetPlaybackState(beat = null) {
-  const targetBeat = beat !== null
-    ? beat
-    : (state.loopRange ? state.loopRange.startBeat : 0);
+  const targetBeat = beat !== null ? beat : getStartOriginBeat();
+  state.playOriginBeat = targetBeat;
   state.currentBeat = targetBeat;
   state.lastBeat = targetBeat - 0.001;
   state.combo = 0;
   state.judgedIds.clear();
   state.lastPulseKey = null;
+  state.lastCountInNum = null;
   renderer.resetFeedback();
   setHud('idle', state.tapTestMode ? 'TAP ON BEAT' : 'READY', 0);
   updateScrubberUI();
+}
+
+/**
+ * Begin (or restart/loop) playback from `targetBeat` with a clean count-in
+ * (e.g. 5-4-3-2-1). Notes before `targetBeat` are suppressed during count-in.
+ */
+function startWithCountIn(targetBeat, { resetCombo = true } = {}) {
+  const countIn = state.countInBeats;
+  state.playOriginBeat = targetBeat;
+  state.currentBeat = targetBeat - countIn;
+  state.lastBeat = state.currentBeat - 0.001;
+  state.judgedIds.clear();
+  state.lastPulseKey = null;
+  state.lastCountInNum = null;
+  if (resetCombo) state.combo = 0;
+  renderer.resetFeedback();
+  state.playing = true;
+  updatePlayButton();
+
+  if (countIn > 0) {
+    state.lastCountInNum = countIn;
+    setHud('countin', String(countIn), state.combo);
+    synth.playCountInClick(countIn === 1);
+  } else {
+    setHud('idle', state.tapTestMode ? 'TAP ON BEAT' : 'PLAYING', state.combo);
+  }
+  updateScrubberUI();
+}
+
+/**
+ * Return to start (↺ button or R key).
+ * If currently playing, immediately restarts with the full count-in so you can
+ * keep your hands on the piano; if paused, resets cleanly to the start beat.
+ */
+function handleRestart() {
+  if (!state.score) return;
+  const origin = getStartOriginBeat();
+  if (state.playing) {
+    synth.ensureContext();
+    startWithCountIn(origin, { resetCombo: true });
+  } else {
+    resetPlaybackState(origin);
+  }
 }
 
 /* ==========================================================================
@@ -174,6 +232,15 @@ function updateTempoUI() {
   const baseBpm = activeM?.bpm || state.score?.meta.bpm || 80;
   const effBpm = Math.round(baseBpm * state.tempoScale);
   dom.tempoDetail.textContent = `${pct}% · ${effBpm} BPM`;
+}
+
+function syncSegmentedButtons() {
+  dom.countInGroup.querySelectorAll('.seg-btn').forEach(btn => {
+    btn.classList.toggle('active', Number(btn.dataset.countin) === state.countInBeats);
+  });
+  dom.scoreSizeGroup.querySelectorAll('.seg-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.size === renderer.scoreSize);
+  });
 }
 
 function updatePlayButton() {
@@ -231,7 +298,9 @@ function formatSec(sec) {
 function updateScrubberUI() {
   if (!state.score) return;
   const totalB = Math.max(0.001, state.score.totalBeats);
-  const clampedB = Math.max(0, Math.min(totalB, state.currentBeat));
+  // During count-in, clamp visual scrubber readout to the target origin beat
+  const displayBeat = Math.max(state.playOriginBeat, state.currentBeat);
+  const clampedB = Math.max(0, Math.min(totalB, state.currentBeat < state.playOriginBeat ? state.playOriginBeat : displayBeat));
   const pct = (clampedB / totalB) * 100;
 
   dom.scrubberFill.style.width = `${pct}%`;
@@ -248,49 +317,47 @@ function updateScrubberUI() {
 }
 
 /* ==========================================================================
-   Playback, Auto-Preview Ripples & Tap Rhythm Test Engine
+   Playback, Count-In, Auto-Preview Ripples & Tap Rhythm Test Engine
    ========================================================================== */
 
 function togglePlay() {
   if (!state.score) return;
   synth.ensureContext();
   if (!state.playing) {
-    // If at end of song (or end of loop), restart cleanly
+    const startOrigin = getStartOriginBeat();
     const endLimit = state.loopRange ? state.loopRange.endBeat : state.score.totalBeats;
-    if (state.currentBeat >= endLimit - 0.05) {
-      resetPlaybackState(state.loopRange ? state.loopRange.startBeat : 0);
+
+    // Trigger full count-in when starting from beginning, loop start, or after end of song
+    if (state.currentBeat >= endLimit - 0.05 || Math.abs(state.currentBeat - startOrigin) < 0.05) {
+      startWithCountIn(startOrigin, { resetCombo: true });
+      return;
     }
+
+    // Resuming from a scrubbed mid-song position
     state.playing = true;
-    if (state.currentBeat === 0 && !state.loopRange) {
-      // Gentle 2-beat lead-in so first note scrolls cleanly into the judgment line
-      state.currentBeat = -2.0;
-      state.lastBeat = -2.001;
-    }
+    updatePlayButton();
   } else {
     state.playing = false;
+    updatePlayButton();
   }
-  updatePlayButton();
 }
 
-/**
- * Evaluate a user tap / Spacebar hit during Tap Rhythm Test mode
- * against the closest unjudged attack notes near the fixed judgment line.
- */
 function handleUserTapTest(nowSec) {
   if (!state.score || !state.playing) return;
+  if (state.currentBeat < state.playOriginBeat - 0.25) return; // Still counting in
+
   const activeM = state.score.getMeasureAtBeat(Math.max(0, state.currentBeat));
   const bpm = (activeM?.bpm || 80) * state.tempoScale;
   const beatPerSec = bpm / 60;
 
-  // Timing windows: PERFECT ±115ms, GOOD ±230ms
   const perfectBeats = 0.115 * beatPerSec;
   const goodBeats = 0.230 * beatPerSec;
 
-  // Find closest unjudged onset beat within the good window
   let bestDelta = Infinity;
   let targetBeat = null;
 
   for (const n of state.score.attackNotes) {
+    if (n.startBeat < state.playOriginBeat - 1e-4) continue;
     if (state.judgedIds.has(n.id)) continue;
     const delta = Math.abs(n.startBeat - state.currentBeat);
     if (delta <= goodBeats && delta < bestDelta) {
@@ -301,9 +368,8 @@ function handleUserTapTest(nowSec) {
 
   if (targetBeat === null) return;
 
-  // Judge all simultaneous notes at that chord beat
   const chordNotes = state.score.attackNotes.filter(
-    n => !state.judgedIds.has(n.id) && Math.abs(n.startBeat - targetBeat) <= 0.04
+    n => n.startBeat >= state.playOriginBeat - 1e-4 && !state.judgedIds.has(n.id) && Math.abs(n.startBeat - targetBeat) <= 0.04
   );
   const isPerfect = bestDelta <= perfectBeats;
 
@@ -326,23 +392,35 @@ function animationLoop(ts) {
   const nowSec = ts / 1000;
 
   if (state.score && state.playing) {
-    const m = state.score.getMeasureAtBeat(Math.max(0, state.currentBeat));
+    const tempoMeasureBeat = Math.max(0, Math.max(state.currentBeat, state.playOriginBeat));
+    const m = state.score.getMeasureAtBeat(tempoMeasureBeat);
     const effectiveBpm = (m?.bpm || state.score.meta.bpm || 80) * state.tempoScale;
     const deltaBeats = (dt * effectiveBpm) / 60;
 
     state.lastBeat = state.currentBeat;
     state.currentBeat += deltaBeats;
 
-    // Metronome pulses (including count-in!)
-    if (synth.metronomeEnabled) {
-      if (state.currentBeat < 0) {
-        const pulseIdx = Math.floor(state.currentBeat);
-        const key = `pre:${pulseIdx}`;
-        if (key !== state.lastPulseKey) {
-          state.lastPulseKey = key;
-          synth.playMetronomeClick(pulseIdx === -2);
+    const inCountIn = state.currentBeat < state.playOriginBeat;
+
+    if (inCountIn) {
+      // Update 5-4-3-2-1 countdown HUD + gentle woodblock click on every integer beat
+      const remaining = Math.min(state.countInBeats, Math.ceil(state.playOriginBeat - state.currentBeat));
+      if (remaining >= 1 && remaining !== state.lastCountInNum) {
+        state.lastCountInNum = remaining;
+        setHud('countin', String(remaining), state.combo);
+        synth.playCountInClick(remaining === 1);
+      }
+    } else {
+      // Clear count-in label cleanly on first active beat if no note has fired yet
+      if (state.lastCountInNum !== null) {
+        state.lastCountInNum = null;
+        if (dom.hudJudge.dataset.state === 'countin') {
+          setHud('idle', state.tapTestMode ? 'TAP ON BEAT' : 'PLAYING', state.combo);
         }
-      } else if (m) {
+      }
+
+      // Regular metronome pulses during active playback
+      if (synth.metronomeEnabled && m) {
         const pulseUnit = m.timeSig.pulseBeats || 1;
         const localPulse = Math.floor((state.currentBeat - m.startBeat + 1e-4) / pulseUnit);
         const key = `${m.index}:${localPulse}`;
@@ -351,47 +429,49 @@ function animationLoop(ts) {
           synth.playMetronomeClick(localPulse === 0);
         }
       }
-    }
 
-    if (!state.tapTestMode) {
-      // Auto-Preview Mode: trigger crisp 波紋 + gentle piano guide right on the judgment line
-      let chordHitThisFrame = false;
-      for (const n of state.score.attackNotes) {
-        if (n.startBeat > state.lastBeat && n.startBeat <= state.currentBeat) {
-          renderer.triggerHit(n, nowSec, 'perfect');
-          const holdSec = Math.max(0.2, (n.holdDurBeats * 60) / effectiveBpm);
-          synth.playNote(n.midi, holdSec, n.hand === 'rh' ? 0.74 : 0.56);
-          chordHitThisFrame = true;
+      if (!state.tapTestMode) {
+        // Auto-Preview Mode: trigger crisp 波紋 + gentle piano guide right on the judgment line
+        let chordHitThisFrame = false;
+        for (const n of state.score.attackNotes) {
+          if (n.startBeat < state.playOriginBeat - 1e-4) continue;
+          const crossed = (state.lastBeat < state.playOriginBeat && n.startBeat >= state.playOriginBeat && n.startBeat <= state.currentBeat)
+            || (n.startBeat > state.lastBeat && n.startBeat <= state.currentBeat);
+          if (crossed && !state.judgedIds.has(n.id)) {
+            state.judgedIds.add(n.id);
+            renderer.triggerHit(n, nowSec, 'perfect');
+            const holdSec = Math.max(0.2, (n.holdDurBeats * 60) / effectiveBpm);
+            synth.playNote(n.midi, holdSec, n.hand === 'rh' ? 0.74 : 0.56);
+            chordHitThisFrame = true;
+          }
+        }
+        if (chordHitThisFrame) {
+          state.combo++;
+          setHud('perfect', 'PERFECT', state.combo);
+        }
+      } else {
+        // Tap Rhythm Test Mode: mark notes missed once they pass 240ms past the judgment line
+        const missLagBeats = (0.24 * effectiveBpm) / 60;
+        let missedAny = false;
+        for (const n of state.score.attackNotes) {
+          if (n.startBeat < state.playOriginBeat - 1e-4) continue;
+          if (!state.judgedIds.has(n.id) && state.currentBeat > n.startBeat + missLagBeats) {
+            state.judgedIds.add(n.id);
+            renderer.triggerMiss(n, nowSec);
+            missedAny = true;
+          }
+        }
+        if (missedAny) {
+          state.combo = 0;
+          setHud('miss', 'MISS', 0);
         }
       }
-      if (chordHitThisFrame) {
-        state.combo++;
-        setHud('perfect', 'PERFECT', state.combo);
-      }
-    } else {
-      // Tap Rhythm Test Mode: mark notes missed once they pass 240ms past the judgment line
-      const missLagBeats = (0.24 * effectiveBpm) / 60;
-      let missedAny = false;
-      for (const n of state.score.attackNotes) {
-        if (!state.judgedIds.has(n.id) && state.currentBeat > n.startBeat + missLagBeats) {
-          state.judgedIds.add(n.id);
-          renderer.triggerMiss(n, nowSec);
-          missedAny = true;
-        }
-      }
-      if (missedAny) {
-        state.combo = 0;
-        setHud('miss', 'MISS', 0);
-      }
     }
 
-    // Handle loop or end-of-song boundary
+    // Handle A–B loop wrap-around (with full count-in!) or end-of-song boundary
     if (state.loopRange && state.currentBeat >= state.loopRange.endBeat) {
-      state.currentBeat = state.loopRange.startBeat;
-      state.lastBeat = state.loopRange.startBeat - 0.001;
-      state.judgedIds.clear();
-      renderer.resetFeedback();
-    } else if (state.currentBeat >= state.score.totalBeats + 0.5) {
+      startWithCountIn(state.loopRange.startBeat, { resetCombo: false });
+    } else if (!state.loopRange && state.currentBeat >= state.score.totalBeats + 0.5) {
       state.currentBeat = state.score.totalBeats;
       state.playing = false;
       updatePlayButton();
@@ -403,14 +483,15 @@ function animationLoop(ts) {
 
   renderer.render(state.score, state.currentBeat, nowSec, dt, {
     loopRange: state.loopRange,
-    countInBeats: 2,
+    countInBeats: state.countInBeats,
+    playOriginBeat: state.playOriginBeat,
   });
 
   requestAnimationFrame(animationLoop);
 }
 
 /* ==========================================================================
-   Slide-Over Grouped Scores Library UI
+   Slide-Over Grouped Scores Library UI (with Sort, Filter & Reordering)
    ========================================================================== */
 
 function openDrawer() {
@@ -437,6 +518,7 @@ function openSettings() {
   dom.settingsPopover.classList.remove('hidden');
   dom.backdrop.classList.remove('hidden');
   updateTempoUI();
+  syncSegmentedButtons();
   renderFingerSwatches();
 }
 
@@ -454,9 +536,18 @@ function renderImportGroupOptions() {
     .join('');
 }
 
+function syncLibraryControlsUI() {
+  const curFilter = library.getFilterBy();
+  dom.filterChips.querySelectorAll('.chip-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.filter === curFilter);
+  });
+  dom.sortSelect.value = library.getSortBy();
+}
+
 function renderLibraryDrawer() {
+  syncLibraryControlsUI();
   const query = dom.searchInput.value || '';
-  const { favorites, groups } = library.getGroupedCatalog(query);
+  const { favorites, groups, totalCount } = library.getGroupedCatalog(query);
   const allGroups = library.getAllGroupNames();
   renderImportGroupOptions();
 
@@ -467,22 +558,33 @@ function renderLibraryDrawer() {
       isFavorites: true,
       collapsed: false,
       allGroups,
+      groupIndex: -1,
+      groupCount: groups.length,
     }));
   }
 
-  for (const grp of groups) {
+  groups.forEach((grp, idx) => {
     frag.appendChild(buildGroupElement(grp.name, grp.items, {
       isFavorites: false,
       collapsed: grp.collapsed,
       allGroups,
+      groupIndex: idx,
+      groupCount: groups.length,
     }));
+  });
+
+  if (totalCount === 0) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'text-align:center;font-size:12px;color:#9EA39A;padding:24px 8px;';
+    empty.textContent = 'No scores match this search or filter.';
+    frag.appendChild(empty);
   }
 
   dom.libraryList.innerHTML = '';
   dom.libraryList.appendChild(frag);
 }
 
-function buildGroupElement(title, items, { isFavorites, collapsed, allGroups }) {
+function buildGroupElement(title, items, { isFavorites, collapsed, allGroups, groupIndex, groupCount }) {
   const block = document.createElement('div');
   block.className = 'group-block';
 
@@ -511,6 +613,32 @@ function buildGroupElement(title, items, { isFavorites, collapsed, allGroups }) 
   actions.appendChild(countSpan);
 
   if (!isFavorites) {
+    if (groupIndex > 0) {
+      const upGrpBtn = document.createElement('button');
+      upGrpBtn.type = 'button';
+      upGrpBtn.className = 'group-mini-btn';
+      upGrpBtn.textContent = '↑';
+      upGrpBtn.title = 'Move group up';
+      upGrpBtn.addEventListener('click', () => {
+        library.moveGroupOrder(title, -1);
+        renderLibraryDrawer();
+      });
+      actions.appendChild(upGrpBtn);
+    }
+
+    if (groupIndex >= 0 && groupIndex < groupCount - 1) {
+      const dnGrpBtn = document.createElement('button');
+      dnGrpBtn.type = 'button';
+      dnGrpBtn.className = 'group-mini-btn';
+      dnGrpBtn.textContent = '↓';
+      dnGrpBtn.title = 'Move group down';
+      dnGrpBtn.addEventListener('click', () => {
+        library.moveGroupOrder(title, 1);
+        renderLibraryDrawer();
+      });
+      actions.appendChild(dnGrpBtn);
+    }
+
     const renameBtn = document.createElement('button');
     renameBtn.type = 'button';
     renameBtn.className = 'group-mini-btn';
@@ -552,10 +680,42 @@ function buildGroupElement(title, items, { isFavorites, collapsed, allGroups }) 
       block.appendChild(empty);
     }
 
-    for (const item of items) {
+    items.forEach((item, itemIdx) => {
       const isActive = item.id === state.activeSongId;
       const card = document.createElement('div');
       card.className = `song-card${isActive ? ' active' : ''}`;
+
+      // Drag-and-drop score reordering (works within and across groups)
+      if (!isFavorites) {
+        card.draggable = true;
+        card.addEventListener('dragstart', (e) => {
+          state.dragScoreId = item.id;
+          card.classList.add('dragging');
+          e.dataTransfer?.setData('text/plain', item.id);
+        });
+        card.addEventListener('dragend', () => {
+          state.dragScoreId = null;
+          card.classList.remove('dragging');
+          dom.libraryList.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+        });
+        card.addEventListener('dragover', (e) => {
+          if (!state.dragScoreId || state.dragScoreId === item.id) return;
+          e.preventDefault();
+          card.classList.add('drag-over');
+        });
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('drag-over');
+        });
+        card.addEventListener('drop', (e) => {
+          if (!state.dragScoreId || state.dragScoreId === item.id) return;
+          e.preventDefault();
+          e.stopPropagation();
+          card.classList.remove('drag-over');
+          library.reorderScoreBefore(state.dragScoreId, item.id, title);
+          state.dragScoreId = null;
+          renderLibraryDrawer();
+        });
+      }
 
       const mainBtn = document.createElement('button');
       mainBtn.type = 'button';
@@ -584,7 +744,7 @@ function buildGroupElement(title, items, { isFavorites, collapsed, allGroups }) 
       moreBtn.type = 'button';
       moreBtn.className = 'card-icon-btn';
       moreBtn.textContent = '⋯';
-      moreBtn.title = 'Organize score';
+      moreBtn.title = 'Reorder or organize score';
       moreBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         state.expandedToolId = state.expandedToolId === item.id ? null : item.id;
@@ -596,10 +756,39 @@ function buildGroupElement(title, items, { isFavorites, collapsed, allGroups }) 
       card.appendChild(moreBtn);
       block.appendChild(card);
 
-      // Expanded inline organizer bar (Move group / Export / Delete)
+      // Expanded inline organizer bar (Move Up/Down, Change Group, Export, Delete)
       if (!isFavorites && state.expandedToolId === item.id) {
         const tools = document.createElement('div');
         tools.className = 'song-card-tools';
+
+        const reorderPair = document.createElement('div');
+        reorderPair.className = 'reorder-pair';
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'mini-btn';
+        upBtn.textContent = '↑';
+        upBtn.title = 'Move score up';
+        upBtn.disabled = itemIdx === 0;
+        upBtn.addEventListener('click', () => {
+          library.moveScoreInGroup(item.id, -1);
+          renderLibraryDrawer();
+        });
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.className = 'mini-btn';
+        downBtn.textContent = '↓';
+        downBtn.title = 'Move score down';
+        downBtn.disabled = itemIdx === items.length - 1;
+        downBtn.addEventListener('click', () => {
+          library.moveScoreInGroup(item.id, 1);
+          renderLibraryDrawer();
+        });
+
+        reorderPair.appendChild(upBtn);
+        reorderPair.appendChild(downBtn);
+        tools.appendChild(reorderPair);
 
         const moveSelect = document.createElement('select');
         moveSelect.innerHTML = allGroups
@@ -647,7 +836,7 @@ function buildGroupElement(title, items, { isFavorites, collapsed, allGroups }) 
 
         block.appendChild(tools);
       }
-    }
+    });
   }
 
   return block;
@@ -742,17 +931,27 @@ function bindEvents() {
   });
 
   dom.playBtn.addEventListener('click', togglePlay);
-  dom.restartBtn.addEventListener('click', () => {
-    resetPlaybackState();
-  });
+  dom.restartBtn.addEventListener('click', handleRestart);
 
   dom.tempoPillBtn.addEventListener('click', () => {
     if (dom.settingsPopover.classList.contains('hidden')) openSettings();
     else closeSettings();
   });
 
-  // Search & Import inside Drawer
+  // Search, Filter Chips & Sort inside Drawer
   dom.searchInput.addEventListener('input', () => renderLibraryDrawer());
+
+  dom.filterChips.addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip-btn');
+    if (!btn) return;
+    library.setFilterBy(btn.dataset.filter);
+    renderLibraryDrawer();
+  });
+
+  dom.sortSelect.addEventListener('change', () => {
+    library.setSortBy(dom.sortSelect.value);
+    renderLibraryDrawer();
+  });
 
   dom.openImportBtn.addEventListener('click', () => {
     renderImportGroupOptions();
@@ -802,6 +1001,23 @@ function bindEvents() {
     updateScrubberUI();
   });
 
+  dom.countInGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.countInBeats = Number(btn.dataset.countin);
+    library.updatePrefs({ countInBeats: state.countInBeats });
+    syncSegmentedButtons();
+    showToast(state.countInBeats === 0 ? 'Count-in off' : `Count-in set to ${state.countInBeats} counts`);
+  });
+
+  dom.scoreSizeGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    renderer.scoreSize = btn.dataset.size;
+    library.updatePrefs({ scoreSize: renderer.scoreSize });
+    syncSegmentedButtons();
+  });
+
   dom.loopApplyBtn.addEventListener('click', () => {
     if (!state.score) return;
     const i1 = Number(dom.loopStartSelect.value);
@@ -818,12 +1034,17 @@ function bindEvents() {
       endBeat: mEnd.endBeat,
     };
     syncLoopIndicators();
-    resetPlaybackState(mStart.startBeat);
+    if (state.playing) {
+      startWithCountIn(mStart.startBeat, { resetCombo: true });
+    } else {
+      resetPlaybackState(mStart.startBeat);
+    }
     showToast(`Looping Bar ${mStart.number}–${mEnd.number}`);
   });
 
   dom.loopClearBtn.addEventListener('click', () => {
     state.loopRange = null;
+    state.playOriginBeat = 0;
     syncLoopIndicators();
     showToast('Loop cleared');
   });
@@ -878,6 +1099,7 @@ function bindEvents() {
     const rect = dom.scrubberTrack.getBoundingClientRect();
     const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const beat = frac * state.score.totalBeats;
+    state.playOriginBeat = beat;
     state.currentBeat = beat;
     state.lastBeat = beat - 0.001;
     state.judgedIds.clear();
@@ -896,7 +1118,7 @@ function bindEvents() {
   dom.scrubberTrack.addEventListener('pointerup', () => { scrubbing = false; });
   dom.scrubberTrack.addEventListener('pointercancel', () => { scrubbing = false; });
 
-  // Canvas drag-to-scrub (when paused) OR tap-to-judge (in Tap Rhythm Test mode)
+  // Canvas drag-to-scrub OR tap-to-judge (in Tap Rhythm Test mode)
   let draggingCanvas = false;
   let dragStartX = 0;
   let dragStartBeat = 0;
@@ -908,7 +1130,7 @@ function bindEvents() {
     }
     draggingCanvas = true;
     dragStartX = e.clientX;
-    dragStartBeat = state.currentBeat;
+    dragStartBeat = Math.max(0, state.currentBeat);
     dom.canvas.setPointerCapture(e.pointerId);
   });
 
@@ -917,6 +1139,7 @@ function bindEvents() {
     const dx = e.clientX - dragStartX;
     const pxPerBeat = Math.max(40, renderer.metrics.pxPerBeat);
     const nextBeat = Math.max(0, Math.min(state.score.totalBeats, dragStartBeat - dx / pxPerBeat));
+    state.playOriginBeat = nextBeat;
     state.currentBeat = nextBeat;
     state.lastBeat = nextBeat - 0.001;
     state.judgedIds.clear();
@@ -927,7 +1150,7 @@ function bindEvents() {
   dom.canvas.addEventListener('pointerup', () => { draggingCanvas = false; });
   dom.canvas.addEventListener('pointercancel', () => { draggingCanvas = false; });
 
-  // Global keyboard shortcuts (Space, R, Esc, Left/Right arrows)
+  // Global keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     const tag = e.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -940,38 +1163,47 @@ function bindEvents() {
         togglePlay();
       }
     } else if (e.key === 'r' || e.key === 'R') {
-      resetPlaybackState();
+      handleRestart();
     } else if (e.key === 'Escape') {
       closeDrawer();
       closeSettings();
     } else if (e.key === 'ArrowRight' && state.score) {
-      state.currentBeat = Math.min(state.score.totalBeats, state.currentBeat + 1);
-      state.lastBeat = state.currentBeat - 0.001;
+      const next = Math.min(state.score.totalBeats, Math.max(0, state.currentBeat) + 1);
+      state.playOriginBeat = next;
+      state.currentBeat = next;
+      state.lastBeat = next - 0.001;
       updateScrubberUI();
     } else if (e.key === 'ArrowLeft' && state.score) {
-      state.currentBeat = Math.max(0, state.currentBeat - 1);
-      state.lastBeat = state.currentBeat - 0.001;
+      const next = Math.max(0, state.currentBeat - 1);
+      state.playOriginBeat = next;
+      state.currentBeat = next;
+      state.lastBeat = next - 0.001;
       updateScrubberUI();
     }
   });
 
-  // Drag-and-drop .json anywhere onto the app
+  // Drag-and-drop external .json files anywhere onto the app
   let dragDepth = 0;
   window.addEventListener('dragenter', (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     dragDepth++;
     dom.dropOverlay.classList.remove('hidden');
   });
-  window.addEventListener('dragover', (e) => { e.preventDefault(); });
-  window.addEventListener('dragleave', () => {
+  window.addEventListener('dragover', (e) => {
+    if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
+  });
+  window.addEventListener('dragleave', (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
     dragDepth = Math.max(0, dragDepth - 1);
     if (dragDepth === 0) dom.dropOverlay.classList.add('hidden');
   });
   window.addEventListener('drop', async (e) => {
+    if (!e.dataTransfer?.files?.length) return;
     e.preventDefault();
     dragDepth = 0;
     dom.dropOverlay.classList.add('hidden');
-    const file = e.dataTransfer?.files?.[0];
+    const file = e.dataTransfer.files[0];
     if (!file) return;
     const text = await file.text();
     try {
@@ -999,21 +1231,23 @@ function setTapTestMode(enabled) {
    ========================================================================== */
 
 async function boot() {
-  // Apply saved preferences
   const prefs = library.getPrefs();
   renderer.setFingerColors(prefs.fingerColors);
   renderer.showFingerDigits = prefs.showFingerDigits;
   renderer.showSustainBars = prefs.showSustainBars;
   renderer.colorByFinger = prefs.colorByFinger;
+  renderer.scoreSize = prefs.scoreSize || 'compact';
   synth.enabled = prefs.guideAudio;
   synth.metronomeEnabled = prefs.metronome;
   state.tempoScale = prefs.tempoScale || 1.0;
+  state.countInBeats = prefs.countInBeats ?? 5;
 
   dom.optGuideAudio.checked = synth.enabled;
   dom.optMetronome.checked = synth.metronomeEnabled;
   dom.optFingerDigits.checked = renderer.showFingerDigits;
   dom.optSustainBars.checked = renderer.showSustainBars;
   dom.optColorByFinger.checked = renderer.colorByFinger;
+  syncSegmentedButtons();
 
   bindEvents();
   const items = await library.init();
@@ -1026,7 +1260,6 @@ async function boot() {
   }
   renderLibraryDrawer();
 
-  // Register Service Worker for offline tablet PWA support
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
