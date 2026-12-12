@@ -41,6 +41,10 @@ function createDefaultState() {
       tempoScale: 1.0,
       scoreSize: 'compact',    // 'compact' | 'medium' | 'large'
       countInBeats: 5,         // 0 | 3 | 5
+      handMode: 'both',        // 'both' | 'rh' | 'lh'
+      micSensitivity: 0.65,    // 0..1
+      micOffsetMs: 40,         // -120..150 ms
+      micStrictness: 'easy',   // 'easy' | 'normal'
     },
   };
 }
@@ -482,5 +486,28 @@ export class ScoreLibrary {
     const custom = this.state.userSongs.find(s => s.id === id);
     if (custom) return custom.raw;
     return this.rawCache.get(id) || null;
+  }
+
+  /**
+   * Return the next score inside the same group (respecting the current sort/custom order).
+   * Returns { item, groupName, wrapped } or null if this is the only score in the group.
+   */
+  getNextScoreInGroup(currentId) {
+    if (!currentId) return null;
+    this.syncOrderArrays();
+    const all = this.getAllItems();
+    const current = all.find(i => i.id === currentId);
+    if (!current) return null;
+
+    const groupItems = this.sortItems(all.filter(i => i.group === current.group));
+    if (groupItems.length <= 1) return null;
+
+    const idx = groupItems.findIndex(i => i.id === currentId);
+    const nextIdx = (idx + 1) % groupItems.length;
+    return {
+      item: groupItems[nextIdx],
+      groupName: current.group,
+      wrapped: nextIdx === 0,
+    };
   }
 }

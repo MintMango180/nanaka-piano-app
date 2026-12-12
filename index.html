@@ -34,6 +34,10 @@
       </div>
 
       <div class="topbar-right">
+        <button id="micBtn" class="icon-pill mic-pill" type="button" title="Toggle Acoustic Piano Mic (M)" aria-label="Toggle Microphone" aria-pressed="false">
+          <span id="micDot" class="mic-dot" aria-hidden="true"></span>
+          <span id="micBtnLabel">Mic</span>
+        </button>
         <button id="playBtn" class="icon-pill primary-pill" type="button" title="Play / Pause (Space)" aria-label="Play or Pause">
           <span id="playBtnIcon">▶</span>
           <span id="playBtnLabel" class="btn-label">Play</span>
@@ -54,6 +58,50 @@
       <!-- Subtle Tap-Test Hint Badge (only shown in Tap Test mode) -->
       <div id="tapTestBadge" class="tap-badge hidden">
         Tap score or press <kbd>Space</kbd> on the beat · <button id="exitTapTestBtn" type="button">Back to Preview</button>
+      </div>
+
+      <!-- Calm End-of-Song Completion Card (Big Replay & Next Song in Group) -->
+      <div id="completeOverlay" class="complete-overlay hidden" role="dialog" aria-label="Score Complete">
+        <div class="complete-card">
+          <button id="closeCompleteBtn" class="ghost-icon-btn complete-close" type="button" aria-label="Close summary">✕</button>
+          <div id="completeHeadline" class="complete-headline">Wonderful!</div>
+          <div id="completeSongName" class="complete-song">Morning Prelude</div>
+
+          <div id="completeStats" class="complete-stats">
+            <div class="stat-hero">
+              <div id="statAccuracy" class="stat-hero-val tabular">96%</div>
+              <div class="stat-hero-lbl">Accuracy</div>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-hero">
+              <div id="statMaxCombo" class="stat-hero-val tabular">18</div>
+              <div class="stat-hero-lbl">Max Combo</div>
+            </div>
+          </div>
+
+          <div id="completeBreakdown" class="complete-breakdown tabular">
+            <span class="bd-item perfect"><strong id="statPerfect">0</strong> Perfect</span>
+            <span class="bd-item good"><strong id="statGood">0</strong> Good</span>
+            <span class="bd-item miss"><strong id="statMiss">0</strong> Miss</span>
+          </div>
+
+          <div class="complete-actions">
+            <button id="completeReplayBtn" class="big-action-btn primary" type="button">
+              <span class="big-btn-icon">↺</span>
+              <span class="big-btn-text">
+                <span class="big-btn-main">Replay</span>
+                <span class="big-btn-sub">With count-in</span>
+              </span>
+            </button>
+            <button id="completeNextBtn" class="big-action-btn secondary" type="button">
+              <span class="big-btn-text">
+                <span id="completeNextMain" class="big-btn-main">Next Song</span>
+                <span id="completeNextSub" class="big-btn-sub">Next in group</span>
+              </span>
+              <span class="big-btn-icon">→</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Drag-and-Drop JSON Overlay -->
@@ -160,6 +208,14 @@
 
       <div class="popover-section">
         <div class="popover-row">
+          <span class="popover-label">Hands</span>
+          <div id="handModeGroup" class="seg-group" role="group" aria-label="Practice hands">
+            <button type="button" class="seg-btn active" data-hand="both">Both</button>
+            <button type="button" class="seg-btn" data-hand="rh">RH</button>
+            <button type="button" class="seg-btn" data-hand="lh">LH</button>
+          </div>
+        </div>
+        <div class="popover-row">
           <span class="popover-label">Count-In</span>
           <div id="countInGroup" class="seg-group" role="group" aria-label="Count-in beats">
             <button type="button" class="seg-btn" data-countin="0">Off</button>
@@ -173,6 +229,44 @@
             <button type="button" class="seg-btn active" data-size="compact">Compact</button>
             <button type="button" class="seg-btn" data-size="medium">Medium</button>
             <button type="button" class="seg-btn" data-size="large">Large</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="popover-section">
+        <div class="popover-row">
+          <span class="popover-label">Acoustic Piano Mic</span>
+          <button id="micCalibrateBtn" class="mini-btn" type="button">Calibrate</button>
+        </div>
+        <div class="mic-monitor-box">
+          <div class="mic-monitor-top">
+            <span id="micMonitorText" class="mic-monitor-text">Mic off — tap Mic pill to listen</span>
+            <span id="micMonitorNote" class="mic-monitor-note">—</span>
+          </div>
+          <div class="mic-meter-track">
+            <div id="micMeterFill" class="mic-meter-fill"></div>
+          </div>
+        </div>
+        <div class="popover-row">
+          <span class="popover-sublabel">Sensitivity</span>
+          <span id="micSensVal" class="popover-value tabular">65%</span>
+        </div>
+        <div class="slider-row">
+          <input id="micSensSlider" type="range" min="15" max="100" step="5" value="65" />
+        </div>
+        <div class="popover-row">
+          <span class="popover-sublabel">Timing Offset</span>
+          <span id="micOffsetVal" class="popover-value tabular">+40 ms</span>
+        </div>
+        <div class="slider-row">
+          <input id="micOffsetSlider" type="range" min="-100" max="120" step="10" value="40" />
+          <button id="micOffsetResetBtn" class="mini-btn" type="button">+40</button>
+        </div>
+        <div class="popover-row">
+          <span class="popover-sublabel">Timing Window</span>
+          <div id="strictnessGroup" class="seg-group" role="group" aria-label="Timing strictness">
+            <button type="button" class="seg-btn active" data-strict="easy">Easy</button>
+            <button type="button" class="seg-btn" data-strict="normal">Normal</button>
           </div>
         </div>
       </div>
@@ -212,7 +306,7 @@
           </label>
           <label class="toggle-item">
             <input id="optSustainBars" type="checkbox" checked />
-            <span>Sustain bars (伸ばし)</span>
+            <span>Sustain (伸ばし)</span>
           </label>
           <label class="toggle-item">
             <input id="optColorByFinger" type="checkbox" checked />
@@ -231,10 +325,6 @@
           <button id="resetColorsBtn" class="mini-btn" type="button">Reset</button>
         </div>
         <div id="fingerSwatches" class="swatch-grid"></div>
-      </div>
-
-      <div class="popover-footer">
-        <span class="mic-roadmap">🎙 Live mic pitch engine coming in Phase 2</span>
       </div>
     </section>
 
