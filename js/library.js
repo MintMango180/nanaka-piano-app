@@ -5,8 +5,8 @@
  * and colorblind-safe palette & practice preferences.
  */
 
-import { compileScore, normalizeScoreInput } from './scoreEngine.js?v=11';
-import { DEFAULT_FINGER_COLORS } from './renderer.js?v=11';
+import { compileScore, normalizeScoreInput } from './scoreEngine.js?v=12';
+import { DEFAULT_FINGER_COLORS } from './renderer.js?v=12';
 
 const STORAGE_KEY = 'nanaka_piano_library_v1';
 
@@ -33,13 +33,14 @@ function createDefaultState() {
     lastSongId: null,
     prefs: {
       fingerColors: structuredClone(DEFAULT_FINGER_COLORS),
+      mirrorLhColors: true,
       showFingerDigits: true,
       showSustainBars: true,
       colorByFinger: true,
       guideAudio: true,
       metronome: false,
       tempoScale: 1.0,
-      scoreSize: 'compact',    // 'compact' | 'medium' | 'large'
+      scoreSize: 'compact',    // 'small' | 'compact' | 'medium' | 'large'
       countInBeats: 5,         // 0 | 3 | 5
       handMode: 'both',        // 'both' | 'rh' | 'lh'
       micSensitivity: 0.55,    // 0..1
@@ -62,16 +63,20 @@ export class ScoreLibrary {
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
       const base = createDefaultState();
+      const mergedColors = {};
+      for (let slot = 1; slot <= 5; slot++) {
+        mergedColors[slot] = {
+          ...DEFAULT_FINGER_COLORS[slot],
+          ...(parsed.prefs?.fingerColors?.[slot] || {}),
+        };
+      }
       return {
         ...base,
         ...parsed,
         prefs: {
           ...base.prefs,
           ...(parsed.prefs || {}),
-          fingerColors: {
-            ...DEFAULT_FINGER_COLORS,
-            ...(parsed.prefs?.fingerColors || {}),
-          },
+          fingerColors: mergedColors,
         },
       };
     } catch {
