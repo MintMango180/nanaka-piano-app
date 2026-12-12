@@ -1,0 +1,95 @@
+{
+  "format": "nanaka-score",
+  "version": 1,
+  "meta": {
+    "title": "Autumn Sketches (6/8 Study)",
+    "artist": "Nanaka Studio",
+    "group": "Contemporary",
+    "difficulty": "intermediate",
+    "key": "F",
+    "timeSig": "6/8",
+    "bpm": 74,
+    "tip": "Feel 6/8 in two gentle waves per bar, then watch for the bright 4/4 section."
+  },
+  "measures": [
+    {
+      "number": 1,
+      "section": "Wave",
+      "rh": [
+        { "beat": 0, "pitch": "A4", "dur": 0.5, "finger": 3, "dynamic": "mp" },
+        { "beat": 0.5, "pitch": "Bb4", "dur": 0.5, "finger": 4 },
+        { "beat": 1, "pitch": "C5", "dur": 0.5, "finger": 5 },
+        { "beat": 1.5, "pitch": "A4", "dur": 1.5, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "F2", "dur": 1.5, "finger": 5 },
+        { "beat": 1.5, "pitch": "C3", "dur": 1.5, "finger": 1 }
+      ]
+    },
+    {
+      "number": 2,
+      "rh": [
+        { "beat": 0, "pitch": "G4", "dur": 0.5, "finger": 2 },
+        { "beat": 0.5, "pitch": "A4", "dur": 0.5, "finger": 3 },
+        { "beat": 1, "pitch": "Bb4", "dur": 0.5, "finger": 4 },
+        { "beat": 1.5, "pitch": "G4", "dur": 1.5, "finger": 2 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "Bb2", "dur": 1.5, "finger": 4 },
+        { "beat": 1.5, "pitch": "C3", "dur": 1.5, "finger": 2 }
+      ]
+    },
+    {
+      "number": 3,
+      "rh": [
+        { "beat": 0, "pitch": "F4", "dur": 1.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "C5", "dur": 1.5, "finger": 5 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 1.5, "finger": 3 },
+        { "beat": 1.5, "pitch": "A2", "dur": 1.5, "finger": 5 }
+      ]
+    },
+    {
+      "number": 4,
+      "section": "Sunlight",
+      "timeSig": "4/4",
+      "bpm": 88,
+      "clef": { "lh": "treble" },
+      "rh": [
+        { "beat": 0, "pitch": "C5", "dur": 1, "finger": 2 },
+        { "beat": 1, "pitch": "D5", "dur": 1, "finger": 3 },
+        { "beat": 2, "pitch": "F5", "dur": 2, "finger": 5 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "F4", "dur": 2, "finger": 4 },
+        { "beat": 2, "pitch": "A4", "dur": 2, "finger": 2 }
+      ]
+    },
+    {
+      "number": 5,
+      "octaves": [{ "hand": "rh", "type": "8va", "fromBeat": 0, "toBeat": 4 }],
+      "rh": [
+        { "beat": 0, "pitch": "C6", "dur": 2, "finger": 3 },
+        { "beat": 2, "pitch": "A5", "dur": 2, "finger": 1 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C4", "dur": 4, "finger": 5 },
+        { "beat": 0, "pitch": "F4", "dur": 4, "finger": 2 }
+      ]
+    },
+    {
+      "number": 6,
+      "clef": { "lh": "bass" },
+      "rh": [
+        { "beat": 0, "pitch": "F4", "dur": 4, "finger": 1 },
+        { "beat": 0, "pitch": "A4", "dur": 4, "finger": 3 },
+        { "beat": 0, "pitch": "C5", "dur": 4, "finger": 5 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "F2", "dur": 4, "finger": 5 },
+        { "beat": 0, "pitch": "C3", "dur": 4, "finger": 1 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "format": "nanaka-score",
+  "version": 1,
+  "meta": {
+    "title": "Morning Prelude",
+    "artist": "Nanaka Studio",
+    "group": "Beginner Practice",
+    "difficulty": "beginner",
+    "key": "C",
+    "timeSig": "4/4",
+    "bpm": 80,
+    "tip": "Let the left-hand bass notes ring steadily while stepping gently through fingers 1 to 5."
+  },
+  "measures": [
+    {
+      "number": 1,
+      "section": "A",
+      "rh": [
+        { "beat": 0, "pitch": "C4", "dur": 1, "finger": 1, "dynamic": "mp" },
+        { "beat": 1, "pitch": "D4", "dur": 1, "finger": 2 },
+        { "beat": 2, "pitch": "E4", "dur": 1, "finger": 3 },
+        { "beat": 3, "pitch": "G4", "dur": 1, "finger": 5 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C3", "dur": 4, "finger": 5 }
+      ]
+    },
+    {
+      "number": 2,
+      "rh": [
+        { "beat": 0, "pitch": "F4", "dur": 1.5, "finger": 4 },
+        { "beat": 1.5, "pitch": "E4", "dur": 0.5, "finger": 3 },
+        { "beat": 2, "pitch": "D4", "dur": 2, "finger": 2 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "F3", "dur": 2, "finger": 2 },
+        { "beat": 2, "pitch": "G3", "dur": 2, "finger": 1 }
+      ]
+    },
+    {
+      "number": 3,
+      "rh": [
+        { "beat": 0, "pitch": "E4", "dur": 1, "finger": 3 },
+        { "beat": 1, "pitch": "G4", "dur": 1, "finger": 5 },
+        { "beat": 2, "pitch": "F4", "dur": 1, "finger": 4 },
+        { "beat": 3, "pitch": "E4", "dur": 1, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "A2", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "E3", "dur": 2, "finger": 1 }
+      ]
+    },
+    {
+      "number": 4,
+      "rh": [
+        { "beat": 0, "pitch": "D4", "dur": 2, "finger": 2 },
+        { "beat": 2, "pitch": "C4", "dur": 2, "finger": 1, "tie": "start" }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "G2", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "C3", "dur": 2, "finger": 3 }
+      ]
+    },
+    {
+      "number": 5,
+      "section": "B",
+      "rh": [
+        { "beat": 0, "pitch": "C4", "dur": 1, "tie": "stop" },
+        { "beat": 1, "pitch": "E4", "dur": 1, "finger": 2 },
+        { "beat": 2, "pitch": "G4", "dur": 1, "finger": 4 },
+        { "beat": 3, "pitch": "A4", "dur": 1, "finger": 5 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C3", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "G3", "dur": 2, "finger": 1 }
+      ]
+    },
+    {
+      "number": 6,
+      "rh": [
+        { "beat": 0, "pitch": "G4", "dur": 1.5, "finger": 4 },
+        { "beat": 1.5, "pitch": "F4", "dur": 0.5, "finger": 3 },
+        { "beat": 2, "pitch": "E4", "dur": 2, "finger": 2 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "F2", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "C3", "dur": 2, "finger": 1 }
+      ]
+    },
+    {
+      "number": 7,
+      "rh": [
+        { "beat": 0, "pitch": "D4", "dur": 0.5, "finger": 2 },
+        { "beat": 0.5, "pitch": "E4", "dur": 0.5, "finger": 3 },
+        { "beat": 1, "pitch": "F4", "dur": 1, "finger": 4 },
+        { "beat": 2, "pitch": "E4", "dur": 1, "finger": 3 },
+        { "beat": 3, "pitch": "D4", "dur": 1, "finger": 2 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 2, "finger": 4 },
+        { "beat": 2, "pitch": "G2", "dur": 2, "finger": 5 }
+      ]
+    },
+    {
+      "number": 8,
+      "rh": [
+        { "beat": 0, "pitch": "C4", "dur": 4, "finger": 1, "dynamic": "p" },
+        { "beat": 0, "pitch": "E4", "dur": 4, "finger": 3 },
+        { "beat": 0, "pitch": "G4", "dur": 4, "finger": 5 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C3", "dur": 4, "finger": 5 },
+        { "beat": 0, "pitch": "G3", "dur": 4, "finger": 1 }
+      ]
+    }
+  ]
+}

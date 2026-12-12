@@ -1,0 +1,107 @@
+{
+  "format": "nanaka-score",
+  "version": 1,
+  "meta": {
+    "title": "Moonlight Waltz",
+    "artist": "Nanaka Studio",
+    "group": "Classical",
+    "difficulty": "intermediate",
+    "key": "Am",
+    "timeSig": "3/4",
+    "bpm": 76,
+    "tip": "Includes a pickup beat, G# accidentals, a graceful triplet, and a rolled ending chord."
+  },
+  "measures": [
+    {
+      "number": 0,
+      "pickup": true,
+      "beats": 1,
+      "rh": [
+        { "beat": 0, "pitch": "E4", "dur": 1, "finger": 1, "dynamic": "p" }
+      ],
+      "lh": []
+    },
+    {
+      "number": 1,
+      "section": "A",
+      "rh": [
+        { "beat": 0, "pitch": "A4", "dur": 2, "finger": 3 },
+        { "beat": 2, "pitch": "C5", "dur": 1, "finger": 5 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "A2", "dur": 1, "finger": 5 },
+        { "beat": 1, "pitch": "E3", "dur": 1, "finger": 2 },
+        { "beat": 1, "pitch": "A3", "dur": 1, "finger": 1 },
+        { "beat": 2, "pitch": "E3", "dur": 1, "finger": 2 },
+        { "beat": 2, "pitch": "A3", "dur": 1, "finger": 1 }
+      ],
+      "pedal": [{ "beat": 0, "type": "down" }, { "beat": 2.75, "type": "up" }]
+    },
+    {
+      "number": 2,
+      "rh": [
+        { "beat": 0, "pitch": "B4", "dur": 1.5, "finger": 4 },
+        { "beat": 1.5, "pitch": "A4", "dur": 0.5, "finger": 3 },
+        { "beat": 2, "pitch": "G#4", "dur": 1, "finger": 2 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "E2", "dur": 1, "finger": 5 },
+        { "beat": 1, "pitch": "B2", "dur": 1, "finger": 2 },
+        { "beat": 1, "pitch": "E3", "dur": 1, "finger": 1 },
+        { "beat": 2, "pitch": "B2", "dur": 1, "finger": 2 }
+      ],
+      "pedal": [{ "beat": 0, "type": "down" }, { "beat": 2.75, "type": "up" }]
+    },
+    {
+      "number": 3,
+      "rh": [
+        { "beat": 0, "pitch": "A4", "dur": 1, "finger": 3 },
+        { "beat": 1, "pitch": "C5", "dur": "1/3", "tuplet": 3, "finger": 5 },
+        { "beat": "4/3", "pitch": "B4", "dur": "1/3", "tuplet": 3, "finger": 4 },
+        { "beat": "5/3", "pitch": "A4", "dur": "1/3", "tuplet": 3, "finger": 3 },
+        { "beat": 2, "pitch": "G4", "dur": 1, "finger": 2, "courtesy": true }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "F2", "dur": 3, "finger": 5 },
+        { "beat": 1, "pitch": "C3", "dur": 2, "finger": 1, "voice": 1 }
+      ]
+    },
+    {
+      "number": 4,
+      "rh": [
+        { "beat": 0, "pitch": "E4", "dur": 3, "finger": 1, "tie": "start" }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "E2", "dur": 1, "finger": 5 },
+        { "beat": 1, "pitch": "B2", "dur": 1, "finger": 2 },
+        { "beat": 2, "pitch": "G#3", "dur": 1, "finger": 1 }
+      ]
+    },
+    {
+      "number": 5,
+      "section": "Ending",
+      "rh": [
+        { "beat": 0, "pitch": "E4", "dur": 1, "tie": "stop" },
+        { "beat": 1, "pitch": "G#4", "dur": 1, "finger": 2 },
+        { "beat": 2, "pitch": "B4", "dur": 1, "finger": 4 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "E2", "dur": 3, "finger": 5 }
+      ]
+    },
+    {
+      "number": 6,
+      "rh": [
+        { "beat": 0, "pitch": "A4", "dur": 3, "finger": 1, "arp": true },
+        { "beat": 0, "pitch": "C5", "dur": 3, "finger": 3, "arp": true },
+        { "beat": 0, "pitch": "E5", "dur": 3, "finger": 5, "arp": true }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "A2", "dur": 3, "finger": 5, "arp": true },
+        { "beat": 0, "pitch": "E3", "dur": 3, "finger": 2, "arp": true },
+        { "beat": 0, "pitch": "A3", "dur": 3, "finger": 1, "arp": true }
+      ],
+      "pedal": [{ "beat": 0, "type": "down" }, { "beat": 2.9, "type": "up" }]
+    }
+  ]
+}
