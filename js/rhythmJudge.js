@@ -64,7 +64,7 @@ export function getHandChordGroups(score) {
     let idx = 0;
 
     for (const note of notes) {
-      if (!current || Math.abs(note.startBeat - current.startBeat) > 0.04) {
+      if (!current || Math.abs(note.startBeat - current.startBeat) > 0.01) {
         current = {
           id: `${hand}:g${idx++}`,
           hand,

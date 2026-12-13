@@ -5,8 +5,8 @@
  * and colorblind-safe palette & practice preferences.
  */
 
-import { compileScore, normalizeScoreInput } from './scoreEngine.js?v=12';
-import { DEFAULT_FINGER_COLORS } from './renderer.js?v=12';
+import { compileScore, normalizeScoreInput } from './scoreEngine.js?v=13';
+import { DEFAULT_FINGER_COLORS } from './renderer.js?v=13';
 
 const STORAGE_KEY = 'nanaka_piano_library_v1';
 
@@ -237,6 +237,7 @@ export class ScoreLibrary {
       if (filter === 'favorites' && !item.isFavorite) return false;
       if (filter === 'beginner' && item.difficulty.toLowerCase() !== 'beginner') return false;
       if (filter === 'intermediate' && item.difficulty.toLowerCase() !== 'intermediate') return false;
+      if (filter === 'advanced' && item.difficulty.toLowerCase() !== 'advanced') return false;
       if (filter === 'custom' && !item.isCustom) return false;
 
       if (!q) return true;

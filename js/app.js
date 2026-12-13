@@ -11,11 +11,11 @@ import {
   DEFAULT_FINGER_COLORS,
   darkenHex,
   relativeLuminance,
-} from './renderer.js?v=12';
-import { ScoreLibrary } from './library.js?v=12';
-import { PianoSynth } from './synth.js?v=12';
-import { MicEngine } from './micEngine.js?v=12';
-import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=12';
+} from './renderer.js?v=13';
+import { ScoreLibrary } from './library.js?v=13';
+import { PianoSynth } from './synth.js?v=13';
+import { MicEngine } from './micEngine.js?v=13';
+import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=13';
 
 function getDefaultOffsetMs() {
   return /Android/i.test(navigator.userAgent || '') ? 120 : 40;
@@ -739,6 +739,12 @@ function updateScrubberUI() {
   const lastNum = state.score.measures[state.score.measures.length - 1]?.number ?? 1;
   dom.measureReadout.textContent = m?.pickup ? `Pickup / ${lastNum}` : `Bar ${m?.number ?? 1} / ${lastNum}`;
 
+  const activeBaseBpm = m?.bpm || state.score.meta.bpm || 80;
+  if (activeBaseBpm !== state.lastDisplayBpm) {
+    state.lastDisplayBpm = activeBaseBpm;
+    updateTempoUI();
+  }
+
   const curSec = state.score.beatToSec(clampedB, state.tempoScale);
   const totSec = state.score.beatToSec(totalB, state.tempoScale);
   dom.timeReadout.textContent = `${formatSec(curSec)} / ${formatSec(totSec)}`;
@@ -807,7 +813,7 @@ function handleUserTapTest(nowSec) {
     g => g.startBeat >= state.playOriginBeat - 1e-4
       && judge.isHandActive(g.hand)
       && !judge.resolvedGroups.has(g.id)
-      && Math.abs(g.startBeat - targetBeat) <= 0.04
+      && Math.abs(g.startBeat - targetBeat) <= 0.01
   );
   const quality = bestDelta <= perfectBeats ? 'perfect' : 'good';
 
@@ -864,7 +870,12 @@ function animationLoop(ts) {
     if (state.score && state.playing) {
       const tempoMeasureBeat = Math.max(0, Math.max(state.currentBeat, state.playOriginBeat));
       const m = state.score.getMeasureAtBeat(tempoMeasureBeat);
-      const effectiveBpm = (m?.bpm || state.score.meta.bpm || 80) * state.tempoScale;
+      const activeBaseBpm = m?.bpm || state.score.meta.bpm || 80;
+      if (activeBaseBpm !== state.lastDisplayBpm) {
+        state.lastDisplayBpm = activeBaseBpm;
+        updateTempoUI();
+      }
+      const effectiveBpm = activeBaseBpm * state.tempoScale;
       const deltaBeats = (dt * effectiveBpm) / 60;
 
       state.lastBeat = state.currentBeat;
@@ -1994,7 +2005,7 @@ async function boot() {
         window.location.reload();
       }
     });
-    navigator.serviceWorker.register('./sw.js?v=12')
+    navigator.serviceWorker.register('./sw.js?v=13')
       .then(reg => reg.update().catch(() => {}))
       .catch(() => {});
   }

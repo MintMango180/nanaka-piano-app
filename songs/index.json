@@ -119,6 +119,38 @@
       "group": "Contemporary",
       "difficulty": "intermediate",
       "file": "autumn-sketches.json"
+    },
+    {
+      "id": "pathetique-mvt1-lv1-skeleton",
+      "title": "Lv.1 Skeleton — Simple RH + LH",
+      "artist": "Ludwig van Beethoven",
+      "group": "Pathétique Op. 13 — I",
+      "difficulty": "intermediate",
+      "file": "pathetique-mvt1-lv1-skeleton.json"
+    },
+    {
+      "id": "pathetique-mvt1-lv2-rh-focus",
+      "title": "Lv.2 RH Focus — Full RH + Simple LH",
+      "artist": "Ludwig van Beethoven",
+      "group": "Pathétique Op. 13 — I",
+      "difficulty": "advanced",
+      "file": "pathetique-mvt1-lv2-rh-focus.json"
+    },
+    {
+      "id": "pathetique-mvt1-lv3-lh-focus",
+      "title": "Lv.3 LH Focus — Simple RH + Full LH",
+      "artist": "Ludwig van Beethoven",
+      "group": "Pathétique Op. 13 — I",
+      "difficulty": "advanced",
+      "file": "pathetique-mvt1-lv3-lh-focus.json"
+    },
+    {
+      "id": "beethoven-pathetique-mvt1",
+      "title": "Lv.4 Complete — Full Urtext",
+      "artist": "Ludwig van Beethoven",
+      "group": "Pathétique Op. 13 — I",
+      "difficulty": "advanced",
+      "file": "beethoven-pathetique-mvt1.json"
     }
   ]
 }
