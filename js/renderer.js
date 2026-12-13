@@ -422,11 +422,22 @@ export class ScoreRenderer {
         }
       }
 
-      // 8va / 8vb octave brackets
+      // 8va / 8vb octave brackets (clear of high ledger-line noteheads)
       for (const oct of m.octaves) {
         const ox1 = beatToX(oct.fromBeat);
         const ox2 = beatToX(oct.toBeat) - 6;
-        const oy = oct.hand === 'rh' ? trebleTop - spacing * 1.5 : bassBottom + spacing * 1.8;
+        let oy = oct.hand === 'rh' ? trebleTop - spacing * 1.8 : bassBottom + spacing * 2.2;
+        for (const n of m.notes) {
+          if (n.hand !== oct.hand) continue;
+          if (n.startBeat < oct.fromBeat - 1e-4 || n.startBeat > oct.toBeat + 1e-4) continue;
+          const ny = this.staffStepToY(n.staff, n.staffStep);
+          if (oct.type === '8va') {
+            oy = Math.min(oy, ny - spacing * 1.15);
+          } else {
+            oy = Math.max(oy, ny + spacing * 1.15);
+          }
+        }
+        oy = oct.type === '8va' ? Math.max(14, oy) : Math.min(H - 18, oy);
         ctx.save();
         ctx.fillStyle = THEME.inkMuted;
         ctx.font = `italic 600 ${Math.max(11, Math.round(spacing * 0.58))}px Georgia, serif`;
@@ -443,10 +454,10 @@ export class ScoreRenderer {
         ctx.restore();
       }
 
-      // Sustain pedal markings below bass staff (placed cleanly below low ledger-line fingerings)
+      // Sustain pedal markings below bass staff (placed cleanly below low ledger-line chord fingerings)
       for (const ped of m.pedal) {
         const px = beatToX(ped.globalBeat);
-        const py = Math.min(H - 10, bassBottom + spacing * 2.9);
+        const py = Math.min(H - 8, bassBottom + spacing * 4.4);
         ctx.fillStyle = THEME.inkMuted;
         ctx.font = `italic 600 ${Math.max(11, Math.round(spacing * 0.56))}px Georgia, serif`;
         ctx.textAlign = 'center';
@@ -744,7 +755,7 @@ export class ScoreRenderer {
             ctx.font = `800 ${fontSize}px system-ui, sans-serif`;
             ctx.textAlign = 'center';
 
-            const placeAbove = ch.hand === 'rh';
+            const placeAbove = ch.hand === 'rh' && !(ch.multiVoice && ch.voice === 2);
             const stepH = fontSize + 2;
             const ordered = placeAbove ? fingerNotes : [...fingerNotes].reverse();
             const hasTopOrnament = placeAbove && ch.notes.some(

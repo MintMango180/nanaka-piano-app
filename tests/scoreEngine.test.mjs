@@ -257,4 +257,52 @@ test('Pathétique Op. 13 Mvt. I 4-score practice suite shares 1:1 bar/section ma
   }
 });
 
+test('Tchaikovsky June: Barcarolle Op. 37a No. 6 4-score suite compiles cleanly with 99 bars and 1:1 Urtext hands', () => {
+  const files = [
+    'songs/tchaikovsky-barcarolle-lv1-skeleton.json',
+    'songs/tchaikovsky-barcarolle-lv2-rh-focus.json',
+    'songs/tchaikovsky-barcarolle-lv3-lh-focus.json',
+    'songs/tchaikovsky-barcarolle-complete.json',
+  ];
+  const raws = files.map(f => JSON.parse(fs.readFileSync(path.join(repoRoot, f), 'utf8')));
+  const compiled = raws.map(r => compileScore(r));
+
+  for (let i = 0; i < compiled.length; i++) {
+    const score = compiled[i];
+    const groups = getHandChordGroups(score);
+    assert.equal(score.warnings.length, 0, `${files[i]} had warnings`);
+    assert.equal(score.measures.length, 99, `${files[i]} bar count mismatch`);
+    assert.equal(raws[i].meta.group, 'Barcarolle Op. 37a No. 6');
+    assert.equal(score.measures[0].key.name, 'Gm');
+    assert.equal(score.measures[0].timeSig.text, '4/4');
+    assert.equal(score.measures[31].key.name, 'G');      // Bar 32 Poco più mosso
+    assert.equal(score.measures[39].timeSig.text, '3/4'); // Bar 40 Allegro giocoso
+    assert.equal(score.measures[51].key.name, 'Gm');     // Bar 52 Recitative
+    assert.equal(score.measures[51].timeSig.text, '4/4');
+    assert.equal(score.notes.filter(n => n.tie === 'start' && !n.tiedToId).length, 0);
+    assert.equal(score.notes.filter(n => (n.tie === 'stop' || n.tie === 'continue') && !n.tiedFromId).length, 0);
+    assert.equal(groups.filter(g => new Set(g.notes.map(n => n.midi)).size !== g.notes.length).length, 0);
+
+    // Identical section labels, BPMs, keys, and time signatures across all 4 scores
+    for (let m = 0; m < 99; m++) {
+      assert.equal(score.measures[m].section, compiled[3].measures[m].section);
+      assert.equal(score.measures[m].bpm, compiled[3].measures[m].bpm);
+      assert.equal(score.measures[m].key.name, compiled[3].measures[m].key.name);
+      assert.equal(score.measures[m].timeSig.text, compiled[3].measures[m].timeSig.text);
+    }
+  }
+
+  // Harp Cadenza (Bars 50-51) has 8va octave span & rolled arp chords; Coda (Bar 99) ends with rolled fermata
+  assert.ok(compiled[3].measures[49].octaves.some(o => o.type === '8va'));
+  assert.ok(compiled[3].measures[50].octaves.some(o => o.type === '8va'));
+  assert.ok(compiled[3].measures[50].notes.some(n => n.arp && n.articulation === 'fermata'));
+  assert.ok(compiled[3].measures[98].notes.some(n => n.arp && n.articulation === 'fermata'));
+
+  // Exact 1:1 hand transfer: Lv.2 RH === Lv.4 RH, Lv.3 LH === Lv.4 LH
+  for (let m = 0; m < 99; m++) {
+    assert.deepEqual(raws[1].measures[m].rh, raws[3].measures[m].rh, `Lv.2 RH differs from Lv.4 at bar ${m + 1}`);
+    assert.deepEqual(raws[2].measures[m].lh, raws[3].measures[m].lh, `Lv.3 LH differs from Lv.4 at bar ${m + 1}`);
+  }
+});
+
 console.log(`\nAll ${passed} score engine tests passed!`);

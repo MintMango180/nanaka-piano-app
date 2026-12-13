@@ -1,0 +1,1485 @@
+{
+  "format": "nanaka-score",
+  "version": 1,
+  "meta": {
+    "title": "Lv.1 Skeleton — Simple RH + LH",
+    "artist": "Pyotr Ilyich Tchaikovsky",
+    "group": "Barcarolle Op. 37a No. 6",
+    "difficulty": "intermediate",
+    "key": "Gm",
+    "timeSig": "4/4",
+    "bpm": 66,
+    "tip": "Start here to map all 99 bars: single-note singing melody over steady bass roots. Use A–B Loop to learn Poco più mosso (bar 32) and Allegro giocoso (bar 40) hands together."
+  },
+  "measures": [
+    {
+      "number": 1,
+      "section": "Andante cantabile (Intro)",
+      "pedal": [{"beat": 0, "type": "down"}],
+      "rh": [],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G3", "dur": 2, "finger": 1}
+      ]
+    },
+    {
+      "number": 2,
+      "pedal": [{"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 2.5, "pitch": "D4", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "E4", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "F#4", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G3", "dur": 2, "finger": 1}
+      ]
+    },
+    {
+      "number": 3,
+      "section": "Theme A (Gm)",
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 0.5, "finger": 1, "dynamic": "p"},
+        {"beat": 0.5, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1.5, "pitch": "C5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "D5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "G5", "dur": 0.5, "finger": 5},
+        {"beat": 3, "pitch": "F#5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "G5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 3, "finger": 5},
+        {"beat": 3, "pitch": "A2", "dur": 1, "finger": 4}
+      ]
+    },
+    {
+      "number": 4,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 3},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "A4", "dur": 0.5, "finger": 1},
+        {"beat": 3.5, "pitch": "C5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Bb2", "dur": 3, "finger": 3},
+        {"beat": 3, "pitch": "C3", "dur": 1, "finger": 2}
+      ]
+    },
+    {
+      "number": 5,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb4", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "Bb4", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "F#4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "A4", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 3, "finger": 1},
+        {"beat": 3, "pitch": "D3", "dur": 1, "finger": 1}
+      ]
+    },
+    {
+      "number": 6,
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "D4", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "E4", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "F#4", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "D3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 7,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 0.5, "finger": 1},
+        {"beat": 0.5, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1.5, "pitch": "C5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "D5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "G5", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "F5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "G5", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 3, "finger": 5},
+        {"beat": 3, "pitch": "A2", "dur": 1, "finger": 4}
+      ]
+    },
+    {
+      "number": 8,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "F5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Eb5", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "F5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Bb2", "dur": 3, "finger": 3},
+        {"beat": 3, "pitch": "G2", "dur": 1, "finger": 5}
+      ]
+    },
+    {
+      "number": 9,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 2, "finger": 1},
+        {"beat": 2.5, "pitch": "Eb5", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "Eb5", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "A2", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "F#2", "dur": 1, "finger": 5}
+      ]
+    },
+    {
+      "number": 10,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb4", "dur": 1, "finger": 2},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 5},
+        {"beat": 3, "pitch": "C5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "D5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "C3", "dur": 1, "finger": 3}
+      ]
+    },
+    {
+      "number": 11,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 0.5, "finger": 4, "dynamic": "mf"},
+        {"beat": 0.5, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1.5, "pitch": "G4", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "Bb4", "dur": 1.5, "finger": 3},
+        {"beat": 3.5, "pitch": "A4", "dur": 0.5, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 2},
+        {"beat": 2, "pitch": "C#4", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 12,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 1, "finger": 1},
+        {"beat": 2.5, "pitch": "G4", "dur": 0.5, "finger": 1},
+        {"beat": 3, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "Bb4", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G3", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 13,
+      "section": "Theme B (Bb — Climax)",
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 0.5, "finger": 4, "dynamic": "mp"},
+        {"beat": 0.5, "pitch": "D5", "dur": 0.5, "finger": 1},
+        {"beat": 1, "pitch": "Eb5", "dur": 0.5, "finger": 2},
+        {"beat": 1.5, "pitch": "F5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "G5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "A5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Bb5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "C6", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Eb3", "dur": 2, "finger": 2},
+        {"beat": 2, "pitch": "F3", "dur": 2, "finger": 1}
+      ]
+    },
+    {
+      "number": 14,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "F5", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "F5", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "G5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "Bb5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 3},
+        {"beat": 2, "pitch": "F3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 15,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Eb5", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "Eb5", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "F5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "A5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "C3", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "F3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 16,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "G4", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "A4", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "Bb4", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Bb2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "F3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 17,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 0.5, "finger": 5, "dynamic": "mf"},
+        {"beat": 0.5, "pitch": "D5", "dur": 0.5, "finger": 1},
+        {"beat": 1, "pitch": "Eb5", "dur": 0.5, "finger": 2},
+        {"beat": 1.5, "pitch": "F5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "G5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "A5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Bb5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "C6", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Eb3", "dur": 2, "finger": 3},
+        {"beat": 2, "pitch": "F3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 18,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 1},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 1},
+        {"beat": 3, "pitch": "E5", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "F#5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 4},
+        {"beat": 2, "pitch": "F#3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 19,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G5", "dur": 2, "finger": 4, "dynamic": "f"},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "C5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "Bb4", "dur": 0.5, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 4},
+        {"beat": 2, "pitch": "G3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 20,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "F#5", "dur": 2, "finger": 5},
+        {"beat": 2.5, "pitch": "C5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Bb4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "A4", "dur": 0.5, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 4},
+        {"beat": 2, "pitch": "A3", "dur": 2, "finger": 1}
+      ]
+    },
+    {
+      "number": 21,
+      "bpm": 60,
+      "rh": [
+        {"beat": 0, "pitch": "G5", "dur": 0.5, "finger": 5, "dynamic": "mf"},
+        {"beat": 0.5, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 1, "pitch": "C#5", "dur": 0.5, "finger": 2},
+        {"beat": 1.5, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 2, "pitch": "Eb5", "dur": 0.5, "finger": 4},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Bb4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "G4", "dur": 0.5, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 4},
+        {"beat": 2, "pitch": "G3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 22,
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 0.5, "finger": 5},
+        {"beat": 1, "pitch": "D5", "dur": 1.5, "finger": 5},
+        {"beat": 2.5, "pitch": "D4", "dur": 0.5, "finger": 1},
+        {"beat": 3, "pitch": "E4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "F#4", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "D4", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 23,
+      "section": "Theme A' (Gm → G)",
+      "bpm": 66,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 0.5, "finger": 1, "dynamic": "p"},
+        {"beat": 0.5, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1.5, "pitch": "C5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "D5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "G5", "dur": 0.5, "finger": 5},
+        {"beat": 3, "pitch": "F#5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "G5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 3, "finger": 5},
+        {"beat": 3, "pitch": "A2", "dur": 1, "finger": 4}
+      ]
+    },
+    {
+      "number": 24,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 3},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "A4", "dur": 0.5, "finger": 1},
+        {"beat": 3.5, "pitch": "C5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Bb2", "dur": 3, "finger": 3},
+        {"beat": 3, "pitch": "C3", "dur": 1, "finger": 2}
+      ]
+    },
+    {
+      "number": 25,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb4", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "Bb4", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "F#4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "A4", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 3, "finger": 1},
+        {"beat": 3, "pitch": "D3", "dur": 1, "finger": 1}
+      ]
+    },
+    {
+      "number": 26,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "D4", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "E4", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "F#4", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "D3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 27,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 0.5, "finger": 1},
+        {"beat": 0.5, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1.5, "pitch": "C5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "D5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "G5", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "F5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "G5", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 3, "finger": 5},
+        {"beat": 3, "pitch": "A2", "dur": 1, "finger": 4}
+      ]
+    },
+    {
+      "number": 28,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "F5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Eb5", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "F5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Bb2", "dur": 3, "finger": 3},
+        {"beat": 3, "pitch": "G2", "dur": 1, "finger": 5}
+      ]
+    },
+    {
+      "number": 29,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 2, "finger": 1, "dynamic": "mp"},
+        {"beat": 2.5, "pitch": "Eb5", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "Eb5", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "A2", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "F#2", "dur": 1, "finger": 5}
+      ]
+    },
+    {
+      "number": 30,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb4", "dur": 1, "finger": 2},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 5},
+        {"beat": 3, "pitch": "C5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "D5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "C3", "dur": 1, "finger": 1}
+      ]
+    },
+    {
+      "number": 31,
+      "bpm": 56,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 0.5, "finger": 4, "dynamic": "p"},
+        {"beat": 0.5, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1.5, "pitch": "G4", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "Bb4", "dur": 1.5, "finger": 3},
+        {"beat": 3.5, "pitch": "A4", "dur": 0.5, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "C#4", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 32,
+      "section": "Poco più mosso (G)",
+      "key": "G",
+      "bpm": 78,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.5, "type": "up"}, {"beat": 3.5, "type": "down"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 1, "finger": 1, "dynamic": "p"},
+        {"beat": 1, "pitch": "D5", "dur": 1, "finger": 4},
+        {"beat": 2, "pitch": "B4", "dur": 1, "finger": 2},
+        {"beat": 3, "pitch": "D5", "dur": 1, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 33,
+      "bpm": 84,
+      "pedal": [{"beat": 3.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "E5", "dur": 1, "finger": 4},
+        {"beat": 1, "pitch": "A4", "dur": 0.5, "finger": 1},
+        {"beat": 1.5, "pitch": "B4", "dur": 0.5, "finger": 2},
+        {"beat": 2, "pitch": "C5", "dur": 1, "finger": 3},
+        {"beat": 3, "pitch": "E5", "dur": 1, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 34,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.5, "type": "up"}, {"beat": 3.5, "type": "down"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 1, "finger": 3},
+        {"beat": 1, "pitch": "G5", "dur": 1, "finger": 5},
+        {"beat": 2, "pitch": "F#5", "dur": 1, "finger": 4},
+        {"beat": 3, "pitch": "E5", "dur": 1, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 35,
+      "pedal": [{"beat": 3.5, "type": "up"}, {"beat": 3.5, "type": "down"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 1, "finger": 2},
+        {"beat": 1, "pitch": "A4", "dur": 0.5, "finger": 1},
+        {"beat": 1.5, "pitch": "B4", "dur": 0.5, "finger": 2},
+        {"beat": 2, "pitch": "C5", "dur": 1, "finger": 3},
+        {"beat": 3, "pitch": "C#5", "dur": 1, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 36,
+      "pedal": [{"beat": 3.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 1, "finger": 5, "dynamic": "mf"},
+        {"beat": 1, "pitch": "D5", "dur": 1, "finger": 5},
+        {"beat": 2, "pitch": "B4", "dur": 1, "finger": 3},
+        {"beat": 3, "pitch": "D5", "dur": 1, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 37,
+      "pedal": [{"beat": 0.5, "type": "down"}, {"beat": 3.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "E5", "dur": 1, "finger": 5},
+        {"beat": 1, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1.5, "pitch": "B4", "dur": 0.5, "finger": 3},
+        {"beat": 2, "pitch": "C5", "dur": 1, "finger": 1},
+        {"beat": 3, "pitch": "E5", "dur": 1, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G3", "dur": 2, "finger": 1}
+      ]
+    },
+    {
+      "number": 38,
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 1, "finger": 2},
+        {"beat": 1, "pitch": "G5", "dur": 1, "finger": 5},
+        {"beat": 2, "pitch": "F#5", "dur": 1, "finger": 4},
+        {"beat": 3, "pitch": "E5", "dur": 1, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "A#3", "dur": 2, "finger": 2},
+        {"beat": 2, "pitch": "G#3", "dur": 2, "finger": 3}
+      ]
+    },
+    {
+      "number": 39,
+      "bpm": 76,
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 1, "finger": 2},
+        {"beat": 1, "pitch": "A4", "dur": 0.5, "finger": 1},
+        {"beat": 1.5, "pitch": "B4", "dur": 0.5, "finger": 2},
+        {"beat": 2, "pitch": "C5", "dur": 1, "finger": 3},
+        {"beat": 3, "pitch": "E5", "dur": 1, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D#3", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "F#2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 40,
+      "section": "Allegro giocoso (3/4)",
+      "timeSig": "3/4",
+      "bpm": 126,
+      "pedal": [{"beat": 1, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 0.5, "finger": 3, "articulation": "staccato", "dynamic": "f"},
+        {"beat": 0.5, "pitch": "D5", "dur": 0.5, "finger": 3, "articulation": "staccato"},
+        {"beat": 1, "pitch": "G5", "dur": 1.5, "finger": 5, "articulation": "accent"},
+        {"beat": 2.5, "pitch": "E5", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 1, "finger": 4},
+        {"beat": 1, "pitch": "E3", "dur": 2, "finger": 4}
+      ]
+    },
+    {
+      "number": 41,
+      "pedal": [{"beat": 1, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "F#5", "dur": 0.5, "finger": 5, "articulation": "staccato"},
+        {"beat": 0.5, "pitch": "B4", "dur": 0.5, "finger": 2, "articulation": "staccato"},
+        {"beat": 1, "pitch": "E5", "dur": 1.5, "finger": 5, "articulation": "accent"},
+        {"beat": 2.5, "pitch": "C5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "B3", "dur": 1, "finger": 1},
+        {"beat": 1, "pitch": "C3", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 42,
+      "pedal": [{"beat": 1, "type": "down"}, {"beat": 2, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 0.5, "finger": 4, "articulation": "staccato"},
+        {"beat": 0.5, "pitch": "G4", "dur": 0.5, "finger": 1, "articulation": "staccato"},
+        {"beat": 1, "pitch": "D5", "dur": 1.5, "finger": 5},
+        {"beat": 2.5, "pitch": "C#5", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G3", "dur": 1, "finger": 1},
+        {"beat": 1, "pitch": "B2", "dur": 2, "finger": 4}
+      ]
+    },
+    {
+      "number": 43,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 1.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 1, "finger": 3},
+        {"beat": 1, "pitch": "B4", "dur": 0.5, "finger": 2, "articulation": "staccato"},
+        {"beat": 1.5, "pitch": "F5", "dur": 0.5, "finger": 5, "articulation": "staccato"},
+        {"beat": 2, "pitch": "E5", "dur": 0.5, "finger": 4},
+        {"beat": 2.5, "pitch": "A4", "dur": 0.5, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "A2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "C3", "dur": 1, "finger": 3}
+      ]
+    },
+    {
+      "number": 44,
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 0.5, "finger": 3, "articulation": "staccato"},
+        {"beat": 1.5, "pitch": "B4", "dur": 0.5, "finger": 3},
+        {"beat": 2, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "B4", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 2},
+        {"beat": 2, "pitch": "D3", "dur": 1, "finger": 2}
+      ]
+    },
+    {
+      "number": 45,
+      "pedal": [{"beat": 1, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 0.5, "finger": 1, "articulation": "staccato", "dynamic": "f"},
+        {"beat": 0.5, "pitch": "D5", "dur": 0.5, "finger": 3, "articulation": "staccato"},
+        {"beat": 1, "pitch": "G5", "dur": 1.5, "finger": 5, "articulation": "accent"},
+        {"beat": 2.5, "pitch": "E5", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 1, "finger": 5},
+        {"beat": 1, "pitch": "E3", "dur": 2, "finger": 1}
+      ]
+    },
+    {
+      "number": 46,
+      "pedal": [{"beat": 1, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "F#5", "dur": 0.5, "finger": 5, "articulation": "staccato"},
+        {"beat": 0.5, "pitch": "B4", "dur": 0.5, "finger": 2, "articulation": "staccato"},
+        {"beat": 1, "pitch": "E5", "dur": 1.5, "finger": 5, "articulation": "accent"},
+        {"beat": 2.5, "pitch": "C5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "B3", "dur": 1, "finger": 1},
+        {"beat": 1, "pitch": "C3", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 47,
+      "pedal": [{"beat": 1, "type": "down"}, {"beat": 2, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 0.5, "finger": 4, "articulation": "staccato"},
+        {"beat": 0.5, "pitch": "G4", "dur": 0.5, "finger": 1, "articulation": "staccato"},
+        {"beat": 1, "pitch": "D5", "dur": 1.5, "finger": 4},
+        {"beat": 2.5, "pitch": "C#5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G3", "dur": 1, "finger": 1},
+        {"beat": 1, "pitch": "B2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 48,
+      "bpm": 138,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 1, "type": "up"}, {"beat": 2, "type": "down"}],
+      "rh": [
+        {"beat": 0, "pitch": "E5", "dur": 1, "finger": 4, "dynamic": "ff"},
+        {"beat": 1, "pitch": "A4", "dur": 0.5, "finger": 1},
+        {"beat": 1.5, "pitch": "D#5", "dur": 0.5, "finger": 4},
+        {"beat": 2, "pitch": "F#5", "dur": 1, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "C#3", "dur": 2, "finger": 4},
+        {"beat": 2, "pitch": "D#3", "dur": 1, "finger": 3}
+      ]
+    },
+    {
+      "number": 49,
+      "pedal": [{"beat": 0.5, "type": "up"}, {"beat": 1, "type": "down"}, {"beat": 2.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "B4", "dur": 0.5, "finger": 1},
+        {"beat": 0.5, "pitch": "F5", "dur": 0.5, "finger": 4},
+        {"beat": 1, "pitch": "G#5", "dur": 1, "finger": 5},
+        {"beat": 2, "pitch": "C#5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "G5", "dur": 0.5, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 4},
+        {"beat": 2, "pitch": "E3", "dur": 1, "finger": 3}
+      ]
+    },
+    {
+      "number": 50,
+      "section": "Harp Cadenza",
+      "bpm": 112,
+      "octaves": [{"hand": "rh", "type": "8va", "fromBeat": 1.5, "toBeat": 3}],
+      "pedal": [{"beat": 0, "type": "down"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb5", "dur": 0.5, "finger": 3, "dynamic": "ff"},
+        {"beat": 0.5, "pitch": "C#6", "dur": 0.5, "finger": 4},
+        {"beat": 1, "pitch": "E6", "dur": 0.5, "finger": 5},
+        {"beat": 1.5, "pitch": "G6", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "Bb6", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "C#7", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G3", "dur": 1.5, "finger": 2},
+        {"beat": 1.5, "pitch": "E4", "dur": 1.5, "finger": 2, "staff": "treble"}
+      ]
+    },
+    {
+      "number": 51,
+      "octaves": [{"hand": "rh", "type": "8va", "fromBeat": 0, "toBeat": 3}],
+      "pedal": [{"beat": 2.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "E7", "dur": 1, "finger": 4},
+        {"beat": 1, "pitch": "G7", "dur": 2, "finger": 5, "articulation": "fermata"}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "C#5", "dur": 1, "finger": 2, "staff": "treble"},
+        {"beat": 1, "pitch": "E5", "dur": 2, "finger": 1, "staff": "treble", "articulation": "fermata"}
+      ]
+    },
+    {
+      "number": 52,
+      "section": "Recitative → Tempo I",
+      "key": "Gm",
+      "timeSig": "4/4",
+      "bpm": 76,
+      "rh": [],
+      "lh": [
+        {"beat": 0.5, "pitch": "E3", "dur": 0.5, "finger": 1, "articulation": "staccato"},
+        {"beat": 1, "pitch": "C#3", "dur": 0.5, "finger": 3, "articulation": "staccato"},
+        {"beat": 1.5, "pitch": "Bb2", "dur": 0.5, "finger": 5, "articulation": "staccato"},
+        {"beat": 2, "pitch": "A2", "dur": 1, "finger": 1, "articulation": "tenuto"},
+        {"beat": 3, "pitch": "G2", "dur": 1, "finger": 4, "articulation": "tenuto"}
+      ]
+    },
+    {
+      "number": 53,
+      "bpm": 60,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 1, "pitch": "D5", "dur": 1.5, "finger": 2, "articulation": "fermata", "dynamic": "f"},
+        {"beat": 2.5, "pitch": "D4", "dur": 0.5, "finger": 2, "dynamic": "p"},
+        {"beat": 3, "pitch": "E4", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "F#4", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "F#2", "dur": 1, "finger": 5},
+        {"beat": 1, "pitch": "D3", "dur": 1.5, "finger": 1, "articulation": "fermata"}
+      ]
+    },
+    {
+      "number": 54,
+      "section": "Tempo I — Return (Gm)",
+      "bpm": 66,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 0.5, "finger": 1, "dynamic": "p"},
+        {"beat": 0.5, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1.5, "pitch": "C5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "D5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "G5", "dur": 0.5, "finger": 5},
+        {"beat": 3, "pitch": "F#5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "G5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G3", "dur": 2, "finger": 1}
+      ]
+    },
+    {
+      "number": 55,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 3},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "A4", "dur": 0.5, "finger": 1},
+        {"beat": 3.5, "pitch": "C5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Bb2", "dur": 3, "finger": 5},
+        {"beat": 3, "pitch": "C3", "dur": 1, "finger": 3}
+      ]
+    },
+    {
+      "number": 56,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb4", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "Bb4", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "F#4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "A4", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 3, "finger": 2},
+        {"beat": 3, "pitch": "D3", "dur": 1, "finger": 2}
+      ]
+    },
+    {
+      "number": 57,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "D4", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "E4", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "F#4", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "D3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 58,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}, {"beat": 3, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 0.5, "finger": 1},
+        {"beat": 0.5, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1.5, "pitch": "C5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "D5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "G5", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "F5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "G5", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 3, "finger": 5},
+        {"beat": 3, "pitch": "A2", "dur": 1, "finger": 4}
+      ]
+    },
+    {
+      "number": 59,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}, {"beat": 3, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "F5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Eb5", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "F5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Bb2", "dur": 3, "finger": 3},
+        {"beat": 3, "pitch": "G2", "dur": 1, "finger": 5}
+      ]
+    },
+    {
+      "number": 60,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}, {"beat": 3, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 2, "finger": 1},
+        {"beat": 2.5, "pitch": "Eb5", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "Eb5", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "A2", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "F#2", "dur": 1, "finger": 5}
+      ]
+    },
+    {
+      "number": 61,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb4", "dur": 1, "finger": 2},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 5},
+        {"beat": 3, "pitch": "C5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "D5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "C3", "dur": 1, "finger": 3}
+      ]
+    },
+    {
+      "number": 62,
+      "bpm": 60,
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 0.5, "finger": 4},
+        {"beat": 0.5, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1.5, "pitch": "G4", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "Bb4", "dur": 1.5, "finger": 3},
+        {"beat": 3.5, "pitch": "A4", "dur": 0.5, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 2},
+        {"beat": 2, "pitch": "C#4", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 63,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 1, "finger": 1},
+        {"beat": 2.5, "pitch": "G4", "dur": 0.5, "finger": 1},
+        {"beat": 3, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "Bb4", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G3", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 64,
+      "section": "Theme B' (Bb — Climax)",
+      "bpm": 66,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 0.5, "finger": 4, "dynamic": "mp"},
+        {"beat": 0.5, "pitch": "D5", "dur": 0.5, "finger": 1},
+        {"beat": 1, "pitch": "Eb5", "dur": 0.5, "finger": 2},
+        {"beat": 1.5, "pitch": "F5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "G5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "A5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Bb5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "C6", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Eb3", "dur": 2, "finger": 2},
+        {"beat": 2, "pitch": "F3", "dur": 2, "finger": 1}
+      ]
+    },
+    {
+      "number": 65,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "F5", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "F5", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "G5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "Bb5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 3, "finger": 3},
+        {"beat": 3, "pitch": "F3", "dur": 1, "finger": 2}
+      ]
+    },
+    {
+      "number": 66,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Eb5", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "Eb5", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "F5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "A5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "C3", "dur": 3, "finger": 5},
+        {"beat": 3, "pitch": "F3", "dur": 1, "finger": 2}
+      ]
+    },
+    {
+      "number": 67,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "G4", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "A4", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "Bb4", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Bb2", "dur": 3, "finger": 5},
+        {"beat": 3, "pitch": "F3", "dur": 1, "finger": 2}
+      ]
+    },
+    {
+      "number": 68,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 0.5, "finger": 5, "dynamic": "mf"},
+        {"beat": 0.5, "pitch": "D5", "dur": 0.5, "finger": 1},
+        {"beat": 1, "pitch": "Eb5", "dur": 0.5, "finger": 2},
+        {"beat": 1.5, "pitch": "F5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "G5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "A5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Bb5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "C6", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Eb3", "dur": 2, "finger": 3},
+        {"beat": 2, "pitch": "F3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 69,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 1},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 1},
+        {"beat": 3, "pitch": "E5", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "F#5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "A3", "dur": 1, "finger": 1}
+      ]
+    },
+    {
+      "number": 70,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G5", "dur": 2, "finger": 4, "dynamic": "f"},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "C5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "Bb4", "dur": 0.5, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "G3", "dur": 1, "finger": 2}
+      ]
+    },
+    {
+      "number": 71,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "F#5", "dur": 2, "finger": 5},
+        {"beat": 2.5, "pitch": "C5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Bb4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "A4", "dur": 0.5, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "A3", "dur": 1, "finger": 1}
+      ]
+    },
+    {
+      "number": 72,
+      "bpm": 60,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G5", "dur": 0.5, "finger": 5},
+        {"beat": 0.5, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 1, "pitch": "C#5", "dur": 0.5, "finger": 2},
+        {"beat": 1.5, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 2, "pitch": "Eb5", "dur": 0.5, "finger": 4},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Bb4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "G4", "dur": 0.5, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "G3", "dur": 1, "finger": 2}
+      ]
+    },
+    {
+      "number": 73,
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 0.5, "finger": 5},
+        {"beat": 1, "pitch": "D5", "dur": 1.5, "finger": 5},
+        {"beat": 2.5, "pitch": "D4", "dur": 0.5, "finger": 1},
+        {"beat": 3, "pitch": "E4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "F#4", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "D4", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 74,
+      "section": "Theme A'' (Gm)",
+      "bpm": 66,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 0.5, "finger": 1, "dynamic": "p"},
+        {"beat": 0.5, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1.5, "pitch": "C5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "D5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "G5", "dur": 0.5, "finger": 5},
+        {"beat": 3, "pitch": "F#5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "G5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G3", "dur": 2, "finger": 1}
+      ]
+    },
+    {
+      "number": 75,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 3},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "A4", "dur": 0.5, "finger": 1},
+        {"beat": 3.5, "pitch": "C5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Bb2", "dur": 3, "finger": 5},
+        {"beat": 3, "pitch": "C3", "dur": 1, "finger": 3}
+      ]
+    },
+    {
+      "number": 76,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb4", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "Bb4", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "F#4", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "A4", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 3, "finger": 2},
+        {"beat": 3, "pitch": "D3", "dur": 1, "finger": 2}
+      ]
+    },
+    {
+      "number": 77,
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "D4", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "E4", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "F#4", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "D3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 78,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2.5, "type": "up"}, {"beat": 3, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 0.5, "finger": 1},
+        {"beat": 0.5, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1.5, "pitch": "C5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "D5", "dur": 0.5, "finger": 2},
+        {"beat": 2.5, "pitch": "G5", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "F5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "G5", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 3, "finger": 5},
+        {"beat": 3, "pitch": "A2", "dur": 1, "finger": 4}
+      ]
+    },
+    {
+      "number": 79,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}, {"beat": 3, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D5", "dur": 2, "finger": 2},
+        {"beat": 2.5, "pitch": "F5", "dur": 0.5, "finger": 3},
+        {"beat": 3, "pitch": "Eb5", "dur": 0.5, "finger": 2},
+        {"beat": 3.5, "pitch": "F5", "dur": 0.5, "finger": 3}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "Bb2", "dur": 3, "finger": 3},
+        {"beat": 3, "pitch": "G2", "dur": 1, "finger": 5}
+      ]
+    },
+    {
+      "number": 80,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}, {"beat": 3, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 2, "finger": 1},
+        {"beat": 2.5, "pitch": "Eb5", "dur": 0.5, "finger": 4},
+        {"beat": 3, "pitch": "D5", "dur": 0.5, "finger": 3},
+        {"beat": 3.5, "pitch": "Eb5", "dur": 0.5, "finger": 4}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "A2", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "F#2", "dur": 1, "finger": 5}
+      ]
+    },
+    {
+      "number": 81,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb4", "dur": 1, "finger": 2},
+        {"beat": 2.5, "pitch": "D5", "dur": 0.5, "finger": 5},
+        {"beat": 3, "pitch": "C5", "dur": 0.5, "finger": 4},
+        {"beat": 3.5, "pitch": "D5", "dur": 0.5, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 3, "finger": 4},
+        {"beat": 3, "pitch": "C3", "dur": 1, "finger": 3}
+      ]
+    },
+    {
+      "number": 82,
+      "bpm": 60,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 2, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "C5", "dur": 0.5, "finger": 4},
+        {"beat": 0.5, "pitch": "Bb4", "dur": 0.5, "finger": 3},
+        {"beat": 1, "pitch": "A4", "dur": 0.5, "finger": 2},
+        {"beat": 1.5, "pitch": "G4", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "Bb4", "dur": 1.5, "finger": 3},
+        {"beat": 3.5, "pitch": "A4", "dur": 0.5, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "D3", "dur": 2, "finger": 2},
+        {"beat": 2, "pitch": "C#4", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 83,
+      "pedal": [{"beat": 2, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G4", "dur": 1, "finger": 1},
+        {"beat": 2.5, "pitch": "Bb5", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "G6", "dur": 0.5, "finger": 5},
+        {"beat": 3.5, "pitch": "A5", "dur": 0.5, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G3", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 84,
+      "section": "Coda — Morendo",
+      "bpm": 66,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "F#6", "dur": 1, "finger": 5, "dynamic": "p"},
+        {"beat": 1, "pitch": "Eb6", "dur": 1, "finger": 4},
+        {"beat": 2, "pitch": "D6", "dur": 1, "finger": 3},
+        {"beat": 3, "pitch": "C6", "dur": 1, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 85,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}, {"beat": 3, "type": "down"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb5", "dur": 1, "finger": 1},
+        {"beat": 1, "pitch": "A5", "dur": 1, "finger": 5},
+        {"beat": 2, "pitch": "G5", "dur": 1, "finger": 4},
+        {"beat": 3, "pitch": "D5", "dur": 1, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G3", "dur": 2, "finger": 1}
+      ]
+    },
+    {
+      "number": 86,
+      "pedal": [{"beat": 1, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "F#4", "dur": 0.5, "finger": 2},
+        {"beat": 0.5, "pitch": "G4", "dur": 0.5, "finger": 3},
+        {"beat": 1, "pitch": "G#4", "dur": 0.5, "finger": 4},
+        {"beat": 1.5, "pitch": "A4", "dur": 0.5, "finger": 5},
+        {"beat": 3, "pitch": "D4", "dur": 1, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G3", "dur": 2, "finger": 1},
+        {"beat": 2, "pitch": "F#3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 87,
+      "pedal": [{"beat": 2, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 1, "pitch": "D4", "dur": 1, "finger": 2},
+        {"beat": 2.5, "pitch": "Bb4", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "G5", "dur": 0.5, "finger": 5},
+        {"beat": 3.5, "pitch": "A4", "dur": 0.5, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "F#3", "dur": 2, "finger": 2},
+        {"beat": 2, "pitch": "G2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 88,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "F#5", "dur": 1, "finger": 5, "dynamic": "pp"},
+        {"beat": 1, "pitch": "Eb5", "dur": 1, "finger": 3},
+        {"beat": 2, "pitch": "D5", "dur": 1, "finger": 2},
+        {"beat": 3, "pitch": "C5", "dur": 1, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G1", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 89,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 3, "type": "up"}, {"beat": 3, "type": "down"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb4", "dur": 1, "finger": 5},
+        {"beat": 1, "pitch": "A4", "dur": 1, "finger": 4},
+        {"beat": 2, "pitch": "G4", "dur": 1, "finger": 3},
+        {"beat": 3, "pitch": "D4", "dur": 1, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G1", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 90,
+      "bpm": 56,
+      "pedal": [{"beat": 1, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "F#4", "dur": 0.5, "finger": 3},
+        {"beat": 0.5, "pitch": "G4", "dur": 0.5, "finger": 4},
+        {"beat": 1, "pitch": "G#4", "dur": 0.5, "finger": 5},
+        {"beat": 1.5, "pitch": "A3", "dur": 0.5, "finger": 1, "staff": "bass"},
+        {"beat": 3, "pitch": "D4", "dur": 1, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 4},
+        {"beat": 2, "pitch": "F#2", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 91,
+      "rh": [
+        {"beat": 1, "pitch": "D4", "dur": 1, "finger": 1},
+        {"beat": 3, "pitch": "D4", "dur": 0.5, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "F#2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G1", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 92,
+      "bpm": 66,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 1, "type": "up"}, {"beat": 1, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D4", "dur": 0.5, "finger": 1, "dynamic": "p"},
+        {"beat": 1, "pitch": "F#4", "dur": 0.5, "finger": 2},
+        {"beat": 2, "pitch": "G4", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "A3", "dur": 0.5, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G1", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "D2", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 93,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 1, "type": "up"}, {"beat": 1, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb3", "dur": 0.5, "finger": 2},
+        {"beat": 1, "pitch": "D4", "dur": 0.5, "finger": 2},
+        {"beat": 2, "pitch": "G4", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "D4", "dur": 0.5, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G1", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "D3", "dur": 2, "finger": 5}
+      ]
+    },
+    {
+      "number": 94,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 1, "type": "up"}, {"beat": 2, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "D4", "dur": 0.5, "finger": 2},
+        {"beat": 1, "pitch": "F#4", "dur": 0.5, "finger": 2},
+        {"beat": 2, "pitch": "G4", "dur": 0.5, "finger": 2},
+        {"beat": 3, "pitch": "A4", "dur": 0.5, "finger": 2}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "D3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 95,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 1, "type": "up"}, {"beat": 2, "type": "down"}, {"beat": 3, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "Bb4", "dur": 0.5, "finger": 2},
+        {"beat": 1, "pitch": "D5", "dur": 0.5, "finger": 1},
+        {"beat": 2, "pitch": "G5", "dur": 0.5, "finger": 1},
+        {"beat": 3, "pitch": "D5", "dur": 0.5, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G2", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "D3", "dur": 2, "finger": 2}
+      ]
+    },
+    {
+      "number": 96,
+      "pedal": [{"beat": 0, "type": "down"}, {"beat": 1, "type": "up"}, {"beat": 2, "type": "down"}, {"beat": 3, "type": "up"}, {"beat": 3, "type": "down"}],
+      "rh": [
+        {"beat": 0, "pitch": "G5", "dur": 2, "finger": 1, "dynamic": "pp"},
+        {"beat": 2, "pitch": "G5", "dur": 2, "finger": 1}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G4", "dur": 2, "finger": 2, "staff": "treble"},
+        {"beat": 2, "pitch": "G4", "dur": 2, "finger": 2, "staff": "treble"}
+      ]
+    },
+    {
+      "number": 97,
+      "pedal": [{"beat": 1, "type": "up"}, {"beat": 1.5, "type": "down"}],
+      "rh": [
+        {"beat": 0, "pitch": "G6", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G6", "dur": 2, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G4", "dur": 2, "finger": 2, "staff": "treble"},
+        {"beat": 2, "pitch": "G4", "dur": 2, "finger": 2, "staff": "treble"}
+      ]
+    },
+    {
+      "number": 98,
+      "bpm": 56,
+      "rh": [
+        {"beat": 0, "pitch": "G6", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G6", "dur": 2, "finger": 5}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G4", "dur": 2, "finger": 2, "staff": "treble"},
+        {"beat": 2, "pitch": "G4", "dur": 2, "finger": 2, "staff": "treble"}
+      ]
+    },
+    {
+      "number": 99,
+      "bpm": 50,
+      "pedal": [{"beat": 3.75, "type": "up"}],
+      "rh": [
+        {"beat": 0, "pitch": "G6", "dur": 2, "finger": 5},
+        {"beat": 2, "pitch": "G6", "dur": 2, "finger": 5, "articulation": "fermata"}
+      ],
+      "lh": [
+        {"beat": 0, "pitch": "G4", "dur": 2, "finger": 2, "staff": "treble"},
+        {"beat": 2, "pitch": "G4", "dur": 2, "finger": 2, "staff": "treble", "articulation": "fermata"}
+      ]
+    }
+  ]
+}
+

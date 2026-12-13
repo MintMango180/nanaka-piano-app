@@ -151,6 +151,38 @@
       "group": "Pathétique Op. 13 — I",
       "difficulty": "advanced",
       "file": "beethoven-pathetique-mvt1.json"
+    },
+    {
+      "id": "tchaikovsky-barcarolle-lv1-skeleton",
+      "title": "Lv.1 Skeleton — Simple RH + LH",
+      "artist": "Pyotr Ilyich Tchaikovsky",
+      "group": "Barcarolle Op. 37a No. 6",
+      "difficulty": "intermediate",
+      "file": "tchaikovsky-barcarolle-lv1-skeleton.json"
+    },
+    {
+      "id": "tchaikovsky-barcarolle-lv2-rh-focus",
+      "title": "Lv.2 RH Focus — Full RH + Simple LH",
+      "artist": "Pyotr Ilyich Tchaikovsky",
+      "group": "Barcarolle Op. 37a No. 6",
+      "difficulty": "advanced",
+      "file": "tchaikovsky-barcarolle-lv2-rh-focus.json"
+    },
+    {
+      "id": "tchaikovsky-barcarolle-lv3-lh-focus",
+      "title": "Lv.3 LH Focus — Simple RH + Full LH",
+      "artist": "Pyotr Ilyich Tchaikovsky",
+      "group": "Barcarolle Op. 37a No. 6",
+      "difficulty": "advanced",
+      "file": "tchaikovsky-barcarolle-lv3-lh-focus.json"
+    },
+    {
+      "id": "tchaikovsky-barcarolle-complete",
+      "title": "Lv.4 Complete — Full Urtext",
+      "artist": "Pyotr Ilyich Tchaikovsky",
+      "group": "Barcarolle Op. 37a No. 6",
+      "difficulty": "advanced",
+      "file": "tchaikovsky-barcarolle-complete.json"
     }
   ]
 }
