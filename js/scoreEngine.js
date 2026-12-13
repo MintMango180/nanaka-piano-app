@@ -15,7 +15,7 @@ import {
   parseTimeSig,
   getBeamBoundaries,
   classifyNoteDuration,
-} from './theory.js?v=12';
+} from './theory.js?v=13';
 
 /**
  * Convert legacy keycraft-piano flat JSON format into nanaka-score v1.
@@ -382,32 +382,8 @@ export function compileScore(rawInput) {
         const tie = (ev.tie === 'start' || ev.tie === 'continue' || ev.tie === 'stop') ? ev.tie : null;
         const isTiedContinuation = tie === 'continue' || tie === 'stop';
 
-        // Compute displayed accidental according to measure-scoped engraving rules
-        const accMap = staffAccidentals[staff];
-        const keyAlter = activeKey.alterMap[parsedPitch.letter] ?? 0;
-        const currentAlter = accMap.has(parsedPitch.octaveLetterKey)
-          ? accMap.get(parsedPitch.octaveLetterKey)
-          : keyAlter;
-
-        let displayAccidental = '';
-        let isCourtesy = false;
         const tieKey = `${hand}:${parsedPitch.midi}`;
         const continuesAcrossBar = isTiedContinuation && localTick === 0 && openTies.has(tieKey);
-
-        if (continuesAcrossBar) {
-          // Tied across barline: suppress repeated accidental unless courtesy requested,
-          // and do NOT update measure state (a later re-struck note in this bar must restate it).
-          if (ev.courtesy) {
-            displayAccidental = ALTER_TO_SYMBOL[String(parsedPitch.alter)] || '';
-            isCourtesy = true;
-          }
-        } else if (parsedPitch.alter !== currentAlter) {
-          displayAccidental = ALTER_TO_SYMBOL[String(parsedPitch.alter)] || '';
-          accMap.set(parsedPitch.octaveLetterKey, parsedPitch.alter);
-        } else if (ev.courtesy) {
-          displayAccidental = ALTER_TO_SYMBOL[String(parsedPitch.alter)] || '';
-          isCourtesy = true;
-        }
 
         const noteObj = {
           id: noteIdCounter++,
@@ -439,8 +415,10 @@ export function compileScore(rawInput) {
           isTiedContinuation,
           tiedFromId: null,
           tiedToId: null,
-          displayAccidental,
-          isCourtesy,
+          displayAccidental: '',
+          isCourtesy: false,
+          _continuesAcrossBar: continuesAcrossBar,
+          _rawCourtesy: Boolean(ev.courtesy),
           arp: Boolean(ev.arp),
           grace: Boolean(ev.grace),
           articulation: ev.articulation || null,
@@ -580,14 +558,45 @@ export function compileScore(rawInput) {
       }
     }
 
+    // Resolve measure-scoped accidentals in strict chronological order across both hands per staff
+    const chronoNotes = [...measureObj.notes].sort((a, b) =>
+      a.localTick - b.localTick
+      || (a.hand === 'rh' ? 0 : 1) - (b.hand === 'rh' ? 0 : 1)
+      || a.midi - b.midi
+    );
+    for (const n of chronoNotes) {
+      const accMap = staffAccidentals[n.staff];
+      const keyAlter = activeKey.alterMap[n.pitch.letter] ?? 0;
+      const currentAlter = accMap.has(n.pitch.octaveLetterKey)
+        ? accMap.get(n.pitch.octaveLetterKey)
+        : keyAlter;
+
+      if (n._continuesAcrossBar) {
+        // Tied across barline: suppress repeated accidental unless courtesy requested,
+        // and do NOT update measure state (a later re-struck note in this bar must restate it).
+        if (n._rawCourtesy) {
+          n.displayAccidental = ALTER_TO_SYMBOL[String(n.pitch.alter)] || '';
+          n.isCourtesy = true;
+        }
+      } else if (n.pitch.alter !== currentAlter) {
+        n.displayAccidental = ALTER_TO_SYMBOL[String(n.pitch.alter)] || '';
+        accMap.set(n.pitch.octaveLetterKey, n.pitch.alter);
+      } else if (n._rawCourtesy) {
+        n.displayAccidental = ALTER_TO_SYMBOL[String(n.pitch.alter)] || '';
+        n.isCourtesy = true;
+      }
+    }
+
     compiledMeasures.push(measureObj);
     globalTick = endTick;
     globalSec = endSec;
   });
 
-  // Clean up temporary internal tie pointer
+  // Clean up temporary internal tie & accidental flags
   for (const n of allNotes) {
     delete n._tieRoot;
+    delete n._continuesAcrossBar;
+    delete n._rawCourtesy;
   }
 
   // Build lookup map by note ID

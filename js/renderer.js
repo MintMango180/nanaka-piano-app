@@ -11,7 +11,7 @@
  *   accidentals, ledger lines, chord second offsets, ties, tuplets, 8va/8vb, pedal
  */
 
-import { KEY_SIG_STEPS } from './theory.js?v=12';
+import { KEY_SIG_STEPS } from './theory.js?v=13';
 
 export const DEFAULT_FINGER_COLORS = {
   1: { hex: '#48B8F0', label: 'Light Blue', outline: true },
@@ -541,6 +541,7 @@ export class ScoreRenderer {
 
     // Map chordId -> { x, stemX, tipY, color } for drawing beams & tuplets cleanly
     const chordLayout = new Map();
+    const lastDigitX = { rh: -Infinity, lh: -Infinity };
 
     for (const ch of score.chords) {
       if (ch.endBeat < minVisibleBeat || ch.startBeat > maxVisibleBeat) continue;
@@ -733,28 +734,53 @@ export class ScoreRenderer {
         const fingerNotes = ch.notes.filter(n => n.finger && !n.isTiedContinuation);
         if (fingerNotes.length > 0) {
           const fontSize = Math.max(12, Math.round(spacing * 0.78));
-          ctx.font = `800 ${fontSize}px system-ui, sans-serif`;
-          ctx.textAlign = 'center';
+          const handKey = ch.hand === 'lh' ? 'lh' : 'rh';
+          const prevX = lastDigitX[handKey];
+          const dxFromPrev = cx - prevX;
+          // Avoid illegible ink collisions on ultra-dense 64th/128th runs while preserving simultaneous chords & normal passages
+          const tooCrowded = dxFromPrev > 2 && dxFromPrev < fontSize * 0.85;
+          if (!tooCrowded) {
+            if (cx > prevX) lastDigitX[handKey] = cx;
+            ctx.font = `800 ${fontSize}px system-ui, sans-serif`;
+            ctx.textAlign = 'center';
 
-          const placeAbove = ch.hand === 'rh';
-          const stepH = fontSize + 2;
-          const ordered = placeAbove ? fingerNotes : [...fingerNotes].reverse();
+            const placeAbove = ch.hand === 'rh';
+            const stepH = fontSize + 2;
+            const ordered = placeAbove ? fingerNotes : [...fingerNotes].reverse();
+            const hasTopOrnament = placeAbove && ch.notes.some(
+              n => n.articulation === 'mordent' || n.articulation === 'trill' || n.articulation === 'fermata'
+            );
+            const hasTopArtic = placeAbove && ch.stemDir === 'down' && ch.notes.some(
+              n => n.articulation === 'staccato' || n.articulation === 'tenuto' || n.articulation === 'accent'
+            );
+            const topExtra = hasTopOrnament ? spacing * 0.85 : (hasTopArtic ? spacing * 0.42 : 0);
+            const hasUpStem = ch.durationClass.hasStem && ch.stemDir === 'up';
+            const hasDownStem = ch.durationClass.hasStem && ch.stemDir === 'down';
 
-          ordered.forEach((n, idx) => {
-            const style = this.resolveNoteStyle(n, currentBeat, nowSec);
-            const ty = placeAbove
-              ? Math.min(minY - spacing * 0.9, ch.stemDir === 'up' ? stemTipY - 7 : minY - spacing * 0.95) - idx * stepH
-              : Math.max(maxY + spacing * 1.25, ch.stemDir === 'down' ? stemTipY + fontSize + 5 : maxY + spacing * 1.25) + idx * stepH;
+            const baseY = placeAbove
+              ? Math.min(minY - spacing * 0.9 - topExtra, hasUpStem ? stemTipY - 7 - topExtra : minY - spacing * 0.95 - topExtra)
+              : Math.max(maxY + spacing * 1.25, hasDownStem ? stemTipY + fontSize + 5 : maxY + spacing * 1.25);
+            const totalStackH = (ordered.length - 1) * stepH;
+            const clampedBaseY = placeAbove
+              ? Math.max(fontSize + 4 + totalStackH, baseY)
+              : Math.min(H - 6 - totalStackH, baseY);
 
-            if (style.outlined) {
-              ctx.lineJoin = 'round';
-              ctx.lineWidth = 2.4;
-              ctx.strokeStyle = style.rim;
-              ctx.strokeText(String(n.finger), cx, ty);
-            }
-            ctx.fillStyle = style.fill;
-            ctx.fillText(String(n.finger), cx, ty);
-          });
+            ordered.forEach((n, idx) => {
+              const style = this.resolveNoteStyle(n, currentBeat, nowSec);
+              const ty = placeAbove
+                ? clampedBaseY - idx * stepH
+                : clampedBaseY + idx * stepH;
+
+              if (style.outlined) {
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = 2.4;
+                ctx.strokeStyle = style.rim;
+                ctx.strokeText(String(n.finger), cx, ty);
+              }
+              ctx.fillStyle = style.fill;
+              ctx.fillText(String(n.finger), cx, ty);
+            });
+          }
         }
       }
     }
@@ -1146,6 +1172,25 @@ export class ScoreRenderer {
       ctx.beginPath();
       ctx.arc(nx, fy - 1, 1.8, 0, Math.PI * 2);
       ctx.fill();
+    } else if (type === 'mordent') {
+      // Crisp Beethoven-style Pralltriller zigzag placed cleanly above the notehead
+      const my = ny - spacing * 1.05;
+      const w = Math.max(4, spacing * 0.28);
+      const h = Math.max(2.6, spacing * 0.17);
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(nx - w * 1.6, my + h * 0.5);
+      ctx.lineTo(nx - w * 0.8, my - h);
+      ctx.lineTo(nx, my + h);
+      ctx.lineTo(nx + w * 0.8, my - h);
+      ctx.lineTo(nx + w * 1.6, my + h * 0.5);
+      ctx.stroke();
+    } else if (type === 'trill') {
+      const ty = ny - spacing * 1.0;
+      ctx.font = `italic 700 ${Math.max(11, Math.round(spacing * 0.72))}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('tr', nx, ty);
     }
   }
 

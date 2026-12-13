@@ -12,6 +12,7 @@ import {
   getStaffStep,
 } from '../js/theory.js';
 import { compileScore } from '../js/scoreEngine.js';
+import { getHandChordGroups } from '../js/rhythmJudge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
@@ -178,6 +179,82 @@ test('6/8 compound meter beams in groups of 3 eighths and supports 8va display s
   assert.equal(c6.midi, 84);
   assert.equal(c6.octaveShift, -1);
   assert.equal(c6.staffStep, 1);
+});
+
+test('Cross-staff shared-staff accidentals resolve in strict chronological order across both hands', () => {
+  const score = compileScore({
+    format: 'nanaka-score',
+    version: 1,
+    meta: { title: 'Cross-Staff Accidental Test', key: 'Cm', timeSig: '4/4', bpm: 80 },
+    measures: [
+      {
+        number: 1,
+        rh: [{ beat: 2, pitch: 'E4', dur: 1, finger: 1 }], // E-natural on beat 2 (treble)
+        lh: [{ beat: 1, pitch: 'Eb4', dur: 1, finger: 2, staff: 'treble' }], // Eb4 on beat 1 (treble)
+      },
+    ],
+  });
+  const lhNote = score.measures[0].notes.find(n => n.hand === 'lh');
+  const rhNote = score.measures[0].notes.find(n => n.hand === 'rh');
+  assert.equal(lhNote.displayAccidental, '');  // matches key Cm on beat 1 -> no premature flat!
+  assert.equal(rhNote.displayAccidental, '♮'); // natural appears on beat 2
+});
+
+test('Beethoven Pathétique Op. 13 Mvt. I compiles cleanly with 310 bars, zero broken ties, and distinct 128th runs', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'songs/beethoven-pathetique-mvt1.json'), 'utf8'));
+  const score = compileScore(raw);
+  const groups = getHandChordGroups(score);
+
+  assert.equal(score.warnings.length, 0);
+  assert.equal(score.measures.length, 310);
+  assert.equal(score.measures[0].bpm, 44);
+  assert.equal(score.measures[10].bpm, 240);
+  assert.equal(score.measures[10].timeSig.text, '2/2');
+  assert.equal(score.measures[136].key.name, 'Am');
+  assert.equal(score.measures[194].key.name, 'Cm');
+  assert.equal(score.measures[294].bpm, 44);
+  assert.equal(score.measures[298].bpm, 240);
+
+  // Zero broken ties & zero duplicate same-hand MIDI within any chord group
+  assert.equal(score.notes.filter(n => n.tie === 'start' && !n.tiedToId).length, 0);
+  assert.equal(score.notes.filter(n => (n.tie === 'stop' || n.tie === 'continue') && !n.tiedFromId).length, 0);
+  assert.equal(groups.filter(g => new Set(g.notes.map(n => n.midi)).size !== g.notes.length).length, 0);
+
+  // Bar 10 descending 128th-note chromatic cascade stays individual sequential events (not merged into chords)
+  const bar10RhGroups = groups.filter(g => g.hand === 'rh' && g.notes[0].measureNumber === 10);
+  assert.ok(bar10RhGroups.length >= 40, `Expected >=40 sequential RH groups in Bar 10, got ${bar10RhGroups.length}`);
+  assert.ok(bar10RhGroups.every(g => g.notes.length === 1));
+});
+
+test('Pathétique Op. 13 Mvt. I 4-score practice suite shares 1:1 bar/section map and exact Urtext hands', () => {
+  const files = [
+    'songs/pathetique-mvt1-lv1-skeleton.json',
+    'songs/pathetique-mvt1-lv2-rh-focus.json',
+    'songs/pathetique-mvt1-lv3-lh-focus.json',
+    'songs/beethoven-pathetique-mvt1.json',
+  ];
+  const raws = files.map(f => JSON.parse(fs.readFileSync(path.join(repoRoot, f), 'utf8')));
+  const compiled = raws.map(r => compileScore(r));
+
+  for (let i = 0; i < compiled.length; i++) {
+    assert.equal(compiled[i].warnings.length, 0, `${files[i]} had warnings`);
+    assert.equal(compiled[i].measures.length, 310, `${files[i]} bar count mismatch`);
+    assert.equal(raws[i].meta.group, 'Pathétique Op. 13 — I');
+    // Identical section labels, BPMs, keys, and time signatures across all 4 scores
+    for (let m = 0; m < 310; m++) {
+      assert.equal(compiled[i].measures[m].section, compiled[3].measures[m].section);
+      assert.equal(compiled[i].measures[m].bpm, compiled[3].measures[m].bpm);
+      assert.equal(compiled[i].measures[m].key.name, compiled[3].measures[m].key.name);
+      assert.equal(compiled[i].measures[m].timeSig.text, compiled[3].measures[m].timeSig.text);
+    }
+  }
+
+  // Exact 1:1 hand transfer: Lv.2 RH === Lv.4 RH, Lv.3 LH === Lv.4 LH
+  for (let m = 0; m < 310; m++) {
+    assert.deepEqual(raws[1].measures[m].rh, raws[3].measures[m].rh, `Lv.2 RH differs from Lv.4 at bar ${m + 1}`);
+    const stripDyn = (arr) => arr.map(({ dynamic, ...rest }) => rest);
+    assert.deepEqual(stripDyn(raws[2].measures[m].lh), stripDyn(raws[3].measures[m].lh), `Lv.3 LH differs from Lv.4 at bar ${m + 1}`);
+  }
 });
 
 console.log(`\nAll ${passed} score engine tests passed!`);
