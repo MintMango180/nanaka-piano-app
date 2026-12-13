@@ -11,8 +11,8 @@ import {
   DEFAULT_FINGER_COLORS,
   darkenHex,
   relativeLuminance,
-} from './renderer.js?v=13';
-import { ScoreLibrary } from './library.js?v=13';
+} from './renderer.js?v=14';
+import { ScoreLibrary } from './library.js?v=14';
 import { PianoSynth } from './synth.js?v=13';
 import { MicEngine } from './micEngine.js?v=13';
 import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=13';
@@ -2005,7 +2005,7 @@ async function boot() {
         window.location.reload();
       }
     });
-    navigator.serviceWorker.register('./sw.js?v=13')
+    navigator.serviceWorker.register('./sw.js?v=14')
       .then(reg => reg.update().catch(() => {}))
       .catch(() => {});
   }
