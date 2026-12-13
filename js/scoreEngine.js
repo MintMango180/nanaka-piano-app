@@ -15,7 +15,7 @@ import {
   parseTimeSig,
   getBeamBoundaries,
   classifyNoteDuration,
-} from './theory.js?v=13';
+} from './theory.js?v=15';
 
 /**
  * Convert legacy keycraft-piano flat JSON format into nanaka-score v1.
@@ -607,6 +607,79 @@ export function compileScore(rawInput) {
 
   const totalBeats = globalTick / PPQ;
   const totalSec = globalSec;
+  const fallbackSecPerBeat = 60 / (meta.bpm || 80);
+
+  const beatToBaseSecUnclamped = (beat) => {
+    if (tempoSegments.length === 0) return beat * fallbackSecPerBeat;
+    const first = tempoSegments[0];
+    if (beat <= first.startBeat) {
+      return first.startSec + (beat - first.startBeat) * first.secPerBeat;
+    }
+    const last = tempoSegments[tempoSegments.length - 1];
+    if (beat >= last.endBeat) {
+      return last.endSec + (beat - last.endBeat) * last.secPerBeat;
+    }
+    let lo = 0;
+    let hi = tempoSegments.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (beat <= tempoSegments[mid].endBeat + 1e-6) {
+        hi = mid;
+      } else {
+        lo = mid + 1;
+      }
+    }
+    const seg = tempoSegments[lo];
+    return seg.startSec + (beat - seg.startBeat) * seg.secPerBeat;
+  };
+
+  const baseSecToBeatUnclamped = (baseSec) => {
+    if (tempoSegments.length === 0) return baseSec / fallbackSecPerBeat;
+    const first = tempoSegments[0];
+    if (baseSec <= first.startSec) {
+      return first.startBeat + (baseSec - first.startSec) / first.secPerBeat;
+    }
+    const last = tempoSegments[tempoSegments.length - 1];
+    if (baseSec >= last.endSec) {
+      return last.endBeat + (baseSec - last.endSec) / last.secPerBeat;
+    }
+    let lo = 0;
+    let hi = tempoSegments.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (baseSec <= tempoSegments[mid].endSec + 1e-6) {
+        hi = mid;
+      } else {
+        lo = mid + 1;
+      }
+    }
+    const seg = tempoSegments[lo];
+    return seg.startBeat + (baseSec - seg.startSec) / seg.secPerBeat;
+  };
+
+  // Pre-cache exact base-tempo timestamps (seconds at 100% tempo) once at compile time
+  // so constant-speed time-based rendering is O(1) per note with zero frame lag.
+  let maxHoldSec = 0;
+  for (const n of allNotes) {
+    n.startSec = beatToBaseSecUnclamped(n.startBeat);
+    n.endSec = beatToBaseSecUnclamped(n.endBeat);
+    n.holdEndSec = beatToBaseSecUnclamped(n.holdEndBeat);
+    n.holdDurSec = Math.max(0, n.holdEndSec - n.startSec);
+    if (n.holdDurSec > maxHoldSec) maxHoldSec = n.holdDurSec;
+  }
+  for (const c of allChords) {
+    c.startSec = beatToBaseSecUnclamped(c.startBeat);
+    c.endSec = beatToBaseSecUnclamped(c.endBeat);
+  }
+  for (const m of compiledMeasures) {
+    for (const oct of m.octaves) {
+      oct.fromSec = beatToBaseSecUnclamped(oct.fromBeat);
+      oct.toSec = beatToBaseSecUnclamped(oct.toBeat);
+    }
+    for (const ped of m.pedal) {
+      ped.globalSec = beatToBaseSecUnclamped(ped.globalBeat);
+    }
+  }
 
   return {
     meta,
@@ -621,32 +694,59 @@ export function compileScore(rawInput) {
     totalTicks: globalTick,
     totalBeats,
     totalSec,
+    maxHoldSec,
     warnings,
     beatToSec(beat, tempoScale = 1) {
       const clamped = Math.max(0, Math.min(totalBeats, beat));
       const rate = Math.max(0.25, tempoScale);
-      for (const seg of tempoSegments) {
-        if (clamped <= seg.endBeat + 1e-6) {
-          const base = seg.startSec + (clamped - seg.startBeat) * seg.secPerBeat;
-          return base / rate;
-        }
-      }
-      return totalSec / rate;
+      return beatToBaseSecUnclamped(clamped) / rate;
+    },
+    beatToSecUnclamped(beat, tempoScale = 1) {
+      const rate = Math.max(0.25, tempoScale);
+      return beatToBaseSecUnclamped(beat) / rate;
     },
     secToBeat(sec, tempoScale = 1) {
-      const scaledSec = Math.max(0, sec * Math.max(0.25, tempoScale));
-      for (const seg of tempoSegments) {
-        if (scaledSec <= seg.endSec + 1e-6) {
-          return seg.startBeat + (scaledSec - seg.startSec) / seg.secPerBeat;
-        }
-      }
-      return totalBeats;
+      const rate = Math.max(0.25, tempoScale);
+      const clampedSec = Math.max(0, Math.min(totalSec, sec * rate));
+      return baseSecToBeatUnclamped(clampedSec);
+    },
+    secToBeatUnclamped(sec, tempoScale = 1) {
+      const rate = Math.max(0.25, tempoScale);
+      return baseSecToBeatUnclamped(sec * rate);
     },
     getMeasureAtBeat(beat) {
-      for (const m of compiledMeasures) {
-        if (beat < m.endBeat - 1e-6) return m;
+      if (compiledMeasures.length === 0) return null;
+      if (beat <= compiledMeasures[0].startBeat) return compiledMeasures[0];
+      const last = compiledMeasures[compiledMeasures.length - 1];
+      if (beat >= last.endBeat - 1e-6) return last;
+      let lo = 0;
+      let hi = compiledMeasures.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (beat < compiledMeasures[mid].endBeat - 1e-6) {
+          hi = mid;
+        } else {
+          lo = mid + 1;
+        }
       }
-      return compiledMeasures[compiledMeasures.length - 1] || null;
+      return compiledMeasures[lo];
+    },
+    getMeasureAtSec(baseSec) {
+      if (compiledMeasures.length === 0) return null;
+      if (baseSec <= compiledMeasures[0].startSec) return compiledMeasures[0];
+      const last = compiledMeasures[compiledMeasures.length - 1];
+      if (baseSec >= last.endSec - 1e-6) return last;
+      let lo = 0;
+      let hi = compiledMeasures.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (baseSec < compiledMeasures[mid].endSec - 1e-6) {
+          hi = mid;
+        } else {
+          lo = mid + 1;
+        }
+      }
+      return compiledMeasures[lo];
     },
   };
 }

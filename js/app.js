@@ -11,11 +11,11 @@ import {
   DEFAULT_FINGER_COLORS,
   darkenHex,
   relativeLuminance,
-} from './renderer.js?v=14';
-import { ScoreLibrary } from './library.js?v=14';
-import { PianoSynth } from './synth.js?v=13';
-import { MicEngine } from './micEngine.js?v=13';
-import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=13';
+} from './renderer.js?v=15';
+import { ScoreLibrary } from './library.js?v=15';
+import { PianoSynth } from './synth.js?v=15';
+import { MicEngine } from './micEngine.js?v=15';
+import { RhythmJudge, getHandChordGroups, pickWorseQuality } from './rhythmJudge.js?v=15';
 
 function getDefaultOffsetMs() {
   return /Android/i.test(navigator.userAgent || '') ? 120 : 40;
@@ -868,6 +868,24 @@ function animationLoop(ts) {
     }
 
     if (state.score && state.playing) {
+      state.lastBeat = state.currentBeat;
+      if (state.currentBeat < state.playOriginBeat) {
+        const originM = state.score.getMeasureAtBeat(Math.max(0, state.playOriginBeat));
+        const originBpm = originM?.bpm || state.score.meta.bpm || 80;
+        const nextBeat = state.currentBeat + (dt * originBpm * state.tempoScale) / 60;
+        if (nextBeat > state.playOriginBeat) {
+          const dtBefore = ((state.playOriginBeat - state.currentBeat) * 60) / (originBpm * state.tempoScale);
+          const dtAfter = Math.max(0, dt - dtBefore);
+          const originSec = state.score.beatToSecUnclamped(state.playOriginBeat, 1);
+          state.currentBeat = state.score.secToBeatUnclamped(originSec + dtAfter * state.tempoScale, 1);
+        } else {
+          state.currentBeat = nextBeat;
+        }
+      } else {
+        const curSongSec = state.score.beatToSecUnclamped(state.currentBeat, 1);
+        state.currentBeat = state.score.secToBeatUnclamped(curSongSec + dt * state.tempoScale, 1);
+      }
+
       const tempoMeasureBeat = Math.max(0, Math.max(state.currentBeat, state.playOriginBeat));
       const m = state.score.getMeasureAtBeat(tempoMeasureBeat);
       const activeBaseBpm = m?.bpm || state.score.meta.bpm || 80;
@@ -876,10 +894,6 @@ function animationLoop(ts) {
         updateTempoUI();
       }
       const effectiveBpm = activeBaseBpm * state.tempoScale;
-      const deltaBeats = (dt * effectiveBpm) / 60;
-
-      state.lastBeat = state.currentBeat;
-      state.currentBeat += deltaBeats;
 
       const inCountIn = state.currentBeat < state.playOriginBeat;
 
@@ -968,7 +982,8 @@ function animationLoop(ts) {
             if (crossed && !state.previewTriggeredIds.has(n.id)) {
               state.previewTriggeredIds.add(n.id);
               const isActiveHand = state.handMode === 'both' || n.hand === state.handMode;
-              const holdSec = Math.max(0.2, (n.holdDurBeats * 60) / effectiveBpm);
+              const baseHoldSec = n.holdDurSec ?? ((n.holdDurBeats * 60) / activeBaseBpm);
+              const holdSec = Math.max(0.2, baseHoldSec / Math.max(0.25, state.tempoScale));
               const vel = isActiveHand ? (n.hand === 'rh' ? 0.74 : 0.56) : 0.24;
               synth.playNote(n.midi, holdSec, vel);
               if (isActiveHand) {
@@ -987,9 +1002,10 @@ function animationLoop(ts) {
       }
 
       // Handle A–B loop wrap-around (with full count-in!) or end-of-song completion card
+      const endReached = state.score.beatToSecUnclamped(state.currentBeat, 1) >= state.score.totalSec + 0.55;
       if (state.loopRange && state.currentBeat >= state.loopRange.endBeat) {
         startWithCountIn(state.loopRange.startBeat, { resetStats: false });
-      } else if (!state.loopRange && state.currentBeat >= state.score.totalBeats + 0.65) {
+      } else if (!state.loopRange && endReached) {
         // Flush any trailing unjudged hand-chord groups cleanly as misses
         if (state.micActive || state.tapTestMode) {
           const flushed = judge.flushRemainingAsMiss(state.score, state.playOriginBeat);
@@ -1014,6 +1030,7 @@ function animationLoop(ts) {
       countInBeats: state.countInBeats,
       playOriginBeat: state.playOriginBeat,
       handMode: state.handMode,
+      tempoScale: state.tempoScale,
     });
   } catch (err) {
     console.error('Animation loop error:', err);
@@ -2005,7 +2022,7 @@ async function boot() {
         window.location.reload();
       }
     });
-    navigator.serviceWorker.register('./sw.js?v=14')
+    navigator.serviceWorker.register('./sw.js?v=15')
       .then(reg => reg.update().catch(() => {}))
       .catch(() => {});
   }

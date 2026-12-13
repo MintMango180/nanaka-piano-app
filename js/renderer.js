@@ -11,7 +11,18 @@
  *   accidentals, ledger lines, chord second offsets, ties, tuplets, 8va/8vb, pedal
  */
 
-import { KEY_SIG_STEPS } from './theory.js?v=13';
+import { KEY_SIG_STEPS } from './theory.js?v=15';
+
+function findFirstMeasureIndex(measures, minEndSec) {
+  let lo = 0;
+  let hi = measures.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (measures[mid].endSec < minEndSec) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
 
 export const DEFAULT_FINGER_COLORS = {
   1: { hex: '#48B8F0', label: 'Light Blue', outline: true },
@@ -140,6 +151,7 @@ export class ScoreRenderer {
     const color = entry?.outline ? darkenHex(rawColor, 0.80) : rawColor;
     const base = {
       startBeat: note.startBeat,
+      startSec: note.startSec,
       staff: note.staff,
       staffStep: note.staffStep,
       headOffsetX: note.headOffsetX || 0,
@@ -167,7 +179,13 @@ export class ScoreRenderer {
    * Render one frame of the scrolling score.
    */
   render(score, currentBeat, nowSec, dt, options = {}) {
-    const { loopRange = null, countInBeats = 0, playOriginBeat = 0, handMode = 'both' } = options;
+    const {
+      loopRange = null,
+      countInBeats = 0,
+      playOriginBeat = 0,
+      handMode = 'both',
+      tempoScale = 1.0,
+    } = options;
     this._activePlayOriginBeat = playOriginBeat;
     this._activeHandMode = handMode;
     const canvas = this.canvas;
@@ -210,11 +228,12 @@ export class ScoreRenderer {
     const activeMeasure = score.getMeasureAtBeat(Math.max(0, Math.max(currentBeat, playOriginBeat))) || score.measures[0];
 
     // === Proportionally-centered grand staff layout (works cleanly in landscape & portrait) ===
+    // Real-time constant-speed lookahead (seconds): Compact on 1180px landscape ≈ 164 px/s
     const SIZE_PRESETS = {
-      small:   { maxSpacing: 13.8, minSpacing: 9.5,  hDiv: 29, wDiv: 66, lookaheadWide: 7.2, lookaheadNarrow: 4.8 },
-      compact: { maxSpacing: 17.5, minSpacing: 11.5, hDiv: 24, wDiv: 56, lookaheadWide: 6.0, lookaheadNarrow: 4.0 },
-      medium:  { maxSpacing: 21.5, minSpacing: 13.0, hDiv: 20, wDiv: 48, lookaheadWide: 5.0, lookaheadNarrow: 3.6 },
-      large:   { maxSpacing: 26.0, minSpacing: 14.5, hDiv: 17, wDiv: 42, lookaheadWide: 4.2, lookaheadNarrow: 3.0 },
+      small:   { maxSpacing: 13.8, minSpacing: 9.5,  hDiv: 29, wDiv: 66, lookaheadSecWide: 5.4, lookaheadSecNarrow: 3.6 },
+      compact: { maxSpacing: 17.5, minSpacing: 11.5, hDiv: 24, wDiv: 56, lookaheadSecWide: 4.5, lookaheadSecNarrow: 3.0 },
+      medium:  { maxSpacing: 21.5, minSpacing: 13.0, hDiv: 20, wDiv: 48, lookaheadSecWide: 3.8, lookaheadSecNarrow: 2.6 },
+      large:   { maxSpacing: 26.0, minSpacing: 14.5, hDiv: 17, wDiv: 42, lookaheadSecWide: 3.2, lookaheadSecNarrow: 2.2 },
     };
     const preset = SIZE_PRESETS[this.scoreSize] || SIZE_PRESETS.compact;
 
@@ -251,14 +270,19 @@ export class ScoreRenderer {
     const judgeX = Math.min(W * 0.46, Math.max(headerEndX + 52, targetJudgeX));
     const clipLeft = headerEndX + 4;
 
-    // Comfortable sight-reading lookahead scaled to viewport width & score size
-    const lookahead = W < 640 ? preset.lookaheadNarrow : preset.lookaheadWide;
-    const pxPerBeat = Math.max(40, (rightX - judgeX) / lookahead);
+    // Real-time constant scroll speed (Mode C): notes glide at steady pxPerSec across all tempos
+    // AND lowering the Tempo slider widens horizontal spacing proportionally!
+    const tempoRate = Math.max(0.25, tempoScale);
+    const lookaheadSec = W < 640 ? preset.lookaheadSecNarrow : preset.lookaheadSecWide;
+    const pxPerSec = Math.max(85, Math.min(280, (rightX - judgeX) / lookaheadSec));
+    const pxPerSongSec = pxPerSec / tempoRate;
+    const activeSecPerBeat = 60 / (activeMeasure?.bpm || score.meta.bpm || 80);
+    const pxPerBeat = activeSecPerBeat * pxPerSongSec;
 
     this.metrics = {
       W, H, spacing, trebleMidY, bassMidY,
       trebleTop, trebleBottom, bassTop, bassBottom,
-      judgeX, pxPerBeat, clipLeft, rightX,
+      judgeX, pxPerBeat, pxPerSec, pxPerSongSec, clipLeft, rightX,
     };
 
     // === Draw full-width grand staff lines ===
@@ -323,10 +347,38 @@ export class ScoreRenderer {
     this.drawDiamond(ctx, judgeX, judgeTopY, 4.5, THEME.ink);
     this.drawDiamond(ctx, judgeX, judgeBotY, 4.5, THEME.ink);
 
-    // === Scrolling Viewport (clipped neatly right of the clef/key header) ===
-    const beatToX = (b) => judgeX + (b - currentBeat) * pxPerBeat;
-    const minVisibleBeat = currentBeat - ((judgeX - clipLeft) / pxPerBeat) - 4;
-    const maxVisibleBeat = currentBeat + lookahead + 2.5;
+    // === Scrolling Viewport (Mode C: Real-time constant speed pxPerSec, clipped right of clef/key header) ===
+    const beatToBaseSec = (b) => (score.beatToSecUnclamped
+      ? score.beatToSecUnclamped(b, 1)
+      : score.beatToSec(b, 1));
+    const originMeasure = score.getMeasureAtBeat(Math.max(0, playOriginBeat)) || score.measures[0];
+    const originSecPerBeat = 60 / (originMeasure?.bpm || score.meta.bpm || 80);
+    const originSongSec = beatToBaseSec(playOriginBeat);
+    const currentSongSec = currentBeat < playOriginBeat
+      ? originSongSec - (playOriginBeat - currentBeat) * originSecPerBeat
+      : beatToBaseSec(currentBeat);
+    this._activeCurrentSongSec = currentSongSec;
+
+    const secToX = (songSec) => judgeX + (songSec - currentSongSec) * pxPerSongSec;
+    const minVisibleSongSec = currentSongSec - ((judgeX - clipLeft) / pxPerSongSec) - 1.5;
+    const maxVisibleSongSec = currentSongSec + ((rightX - judgeX) / pxPerSongSec) + 1.5;
+
+    // Binary-search only the visible measures so 310-bar Beethoven sonatas render with zero lag!
+    const measures = score.measures;
+    const visibleMeasures = [];
+    const firstVisIdx = findFirstMeasureIndex(measures, minVisibleSongSec);
+    for (let i = firstVisIdx; i < measures.length; i++) {
+      if (measures[i].startSec > maxVisibleSongSec) break;
+      visibleMeasures.push(measures[i]);
+    }
+
+    // Extended window for sustain bars & ties that started before the left edge and extend into view
+    const holdMeasures = [];
+    const firstHoldIdx = findFirstMeasureIndex(measures, minVisibleSongSec - (score.maxHoldSec || 8) - 1.5);
+    for (let i = firstHoldIdx; i < measures.length; i++) {
+      if (measures[i].startSec > maxVisibleSongSec) break;
+      holdMeasures.push(measures[i]);
+    }
 
     ctx.save();
     ctx.beginPath();
@@ -335,8 +387,8 @@ export class ScoreRenderer {
 
     // 1. Loop Region Highlight Band
     if (loopRange && loopRange.endBeat > loopRange.startBeat) {
-      const lx1 = Math.max(clipLeft, beatToX(loopRange.startBeat));
-      const lx2 = Math.min(rightX, beatToX(loopRange.endBeat));
+      const lx1 = Math.max(clipLeft, secToX(beatToBaseSec(loopRange.startBeat)));
+      const lx2 = Math.min(rightX, secToX(beatToBaseSec(loopRange.endBeat)));
       if (lx2 > lx1) {
         ctx.fillStyle = THEME.loopTint;
         ctx.fillRect(lx1, trebleTop - spacing * 0.6, lx2 - lx1, (bassBottom - trebleTop) + spacing * 1.2);
@@ -344,11 +396,9 @@ export class ScoreRenderer {
     }
 
     // 2. Measure Barlines, Section Labels, Mid-Song Changes, Octave Spans & Pedal
-    for (const m of score.measures) {
-      if (m.endBeat < minVisibleBeat || m.startBeat > maxVisibleBeat) continue;
-
-      const xStart = beatToX(m.startBeat);
-      const xEnd = beatToX(m.endBeat);
+    for (const m of visibleMeasures) {
+      const xStart = secToX(m.startSec);
+      const xEnd = secToX(m.endSec);
 
       // Measure start barline (skip barline at beat 0 unless pickup)
       if (m.index > 0) {
@@ -361,7 +411,7 @@ export class ScoreRenderer {
       }
 
       // Final double barline at the very end of the piece
-      if (m.index === score.measures.length - 1) {
+      if (m.index === measures.length - 1) {
         ctx.strokeStyle = THEME.inkMuted;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
@@ -424,8 +474,8 @@ export class ScoreRenderer {
 
       // 8va / 8vb octave brackets (clear of high ledger-line noteheads)
       for (const oct of m.octaves) {
-        const ox1 = beatToX(oct.fromBeat);
-        const ox2 = beatToX(oct.toBeat) - 6;
+        const ox1 = secToX(oct.fromSec ?? beatToBaseSec(oct.fromBeat));
+        const ox2 = secToX(oct.toSec ?? beatToBaseSec(oct.toBeat)) - 6;
         let oy = oct.hand === 'rh' ? trebleTop - spacing * 1.8 : bassBottom + spacing * 2.2;
         for (const n of m.notes) {
           if (n.hand !== oct.hand) continue;
@@ -456,7 +506,7 @@ export class ScoreRenderer {
 
       // Sustain pedal markings below bass staff (placed cleanly below low ledger-line chord fingerings)
       for (const ped of m.pedal) {
-        const px = beatToX(ped.globalBeat);
+        const px = secToX(ped.globalSec ?? beatToBaseSec(ped.globalBeat));
         const py = Math.min(H - 8, bassBottom + spacing * 4.4);
         ctx.fillStyle = THEME.inkMuted;
         ctx.font = `italic 600 ${Math.max(11, Math.round(spacing * 0.56))}px Georgia, serif`;
@@ -469,80 +519,90 @@ export class ScoreRenderer {
     if (this.showSustainBars) {
       const barH = Math.max(9, spacing * 0.48);
       const headRx = Math.max(7.2, spacing * 0.46);
-      for (const n of score.attackNotes) {
-        if (n.holdDurBeats <= 1.0 + 1e-4) continue;
-        if (n.holdEndBeat < minVisibleBeat || n.startBeat > maxVisibleBeat) continue;
+      for (const m of holdMeasures) {
+        for (const n of m.notes) {
+          if (n.isTiedContinuation || n.holdDurBeats <= 1.0 + 1e-4) continue;
+          const nStartSec = n.startSec ?? beatToBaseSec(n.startBeat);
+          const nHoldEndSec = n.holdEndSec ?? beatToBaseSec(n.holdEndBeat);
+          if (nHoldEndSec < minVisibleSongSec || nStartSec > maxVisibleSongSec) continue;
 
-        const nx = beatToX(n.startBeat);
-        const startOffset = n.durationClass.dots > 0
-          ? headRx * 2.15 + (n.durationClass.dots - 1) * 6.5
-          : headRx * 1.15;
-        const barStartX = nx + startOffset;
-        const endX = beatToX(n.holdEndBeat - 0.12);
-        const barW = Math.max(10, endX - barStartX);
-        const ny = this.staffStepToY(n.staff, n.staffStep);
-        const entry = this.getNoteColorEntry(n);
-        const col = entry?.hex || THEME.fallbackNote;
-        const hasOutline = Boolean(entry?.outline);
-        const rimHex = hasOutline ? darkenHex(col, 0.56) : col;
-        const st = this.noteStates.get(n.id);
-        const handDimmed = this._activeHandMode !== 'both' && n.hand !== this._activeHandMode;
+          const nx = secToX(nStartSec);
+          const startOffset = n.durationClass.dots > 0
+            ? headRx * 2.15 + (n.durationClass.dots - 1) * 6.5
+            : headRx * 1.15;
+          const barStartX = nx + startOffset;
+          const holdDurSec = Math.max(0.05, nHoldEndSec - nStartSec);
+          const releaseInsetSec = Math.min(0.09, holdDurSec * 0.14);
+          const endX = secToX(nHoldEndSec - releaseInsetSec);
+          const barW = Math.max(10, endX - barStartX);
+          const ny = this.staffStepToY(n.staff, n.staffStep);
+          const entry = this.getNoteColorEntry(n);
+          const col = entry?.hex || THEME.fallbackNote;
+          const hasOutline = Boolean(entry?.outline);
+          const rimHex = hasOutline ? darkenHex(col, 0.56) : col;
+          const st = this.noteStates.get(n.id);
+          const handDimmed = this._activeHandMode !== 'both' && n.hand !== this._activeHandMode;
 
-        // Soft upcoming bar
-        ctx.fillStyle = hexToRgba(col, handDimmed ? 0.06 : (hasOutline ? 0.22 : 0.16));
-        ctx.beginPath();
-        ctx.roundRect(barStartX, ny - barH / 2, barW, barH, barH / 2);
-        ctx.fill();
-        if (hasOutline && !handDimmed) {
-          ctx.strokeStyle = hexToRgba(rimHex, 0.34);
-          ctx.lineWidth = 1;
+          // Soft upcoming bar
+          ctx.fillStyle = hexToRgba(col, handDimmed ? 0.06 : (hasOutline ? 0.22 : 0.16));
+          ctx.beginPath();
+          ctx.roundRect(barStartX, ny - barH / 2, barW, barH, barH / 2);
+          ctx.fill();
+          if (hasOutline && !handDimmed) {
+            ctx.strokeStyle = hexToRgba(rimHex, 0.34);
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+
+          // Active fill as note holds across the judgment line!
+          if (!handDimmed && currentSongSec > nStartSec && (!st || st.state !== 'miss')) {
+            const heldX = Math.min(barStartX + barW, judgeX);
+            const heldW = Math.max(0, heldX - barStartX);
+            if (heldW > 1) {
+              ctx.fillStyle = hexToRgba(col, hasOutline ? 0.48 : 0.42);
+              ctx.beginPath();
+              ctx.roundRect(barStartX, ny - barH / 2, heldW, barH, barH / 2);
+              ctx.fill();
+            }
+          }
+
+          // Crisp vertical release end-cap tick
+          ctx.strokeStyle = hexToRgba(rimHex, handDimmed ? 0.18 : (hasOutline ? 0.72 : 0.58));
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(barStartX + barW, ny - barH * 0.65);
+          ctx.lineTo(barStartX + barW, ny + barH * 0.65);
           ctx.stroke();
         }
-
-        // Active fill as note holds across the judgment line!
-        if (!handDimmed && currentBeat > n.startBeat && (!st || st.state !== 'miss')) {
-          const heldX = Math.min(barStartX + barW, judgeX);
-          const heldW = Math.max(0, heldX - barStartX);
-          if (heldW > 1) {
-            ctx.fillStyle = hexToRgba(col, hasOutline ? 0.48 : 0.42);
-            ctx.beginPath();
-            ctx.roundRect(barStartX, ny - barH / 2, heldW, barH, barH / 2);
-            ctx.fill();
-          }
-        }
-
-        // Crisp vertical release end-cap tick
-        ctx.strokeStyle = hexToRgba(rimHex, handDimmed ? 0.18 : (hasOutline ? 0.72 : 0.58));
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(barStartX + barW, ny - barH * 0.65);
-        ctx.lineTo(barStartX + barW, ny + barH * 0.65);
-        ctx.stroke();
       }
     }
 
     // 4. Tie Arcs
-    for (const n of score.notes) {
-      if (!n.tiedToId) continue;
-      const target = score.noteById.get(n.tiedToId);
-      if (!target) continue;
-      if (target.startBeat < minVisibleBeat || n.startBeat > maxVisibleBeat) continue;
+    for (const m of holdMeasures) {
+      for (const n of m.notes) {
+        if (!n.tiedToId) continue;
+        const target = score.noteById.get(n.tiedToId);
+        if (!target) continue;
+        const nStartSec = n.startSec ?? beatToBaseSec(n.startBeat);
+        const targetStartSec = target.startSec ?? beatToBaseSec(target.startBeat);
+        if (targetStartSec < minVisibleSongSec || nStartSec > maxVisibleSongSec) continue;
 
-      const x1 = beatToX(n.startBeat) + spacing * 0.42;
-      const x2 = beatToX(target.startBeat) - spacing * 0.42;
-      const y = this.staffStepToY(n.staff, n.staffStep);
-      const entry = this.getNoteColorEntry(n);
-      const col = entry?.hex || THEME.fallbackNote;
-      const arcHex = entry?.outline ? darkenHex(col, 0.72) : col;
-      const curveDir = n.staffStep >= 0 ? -1 : 1;
-      const arch = Math.max(10, Math.min(20, (x2 - x1) * 0.16));
+        const x1 = secToX(nStartSec) + spacing * 0.42;
+        const x2 = secToX(targetStartSec) - spacing * 0.42;
+        const y = this.staffStepToY(n.staff, n.staffStep);
+        const entry = this.getNoteColorEntry(n);
+        const col = entry?.hex || THEME.fallbackNote;
+        const arcHex = entry?.outline ? darkenHex(col, 0.72) : col;
+        const curveDir = n.staffStep >= 0 ? -1 : 1;
+        const arch = Math.max(10, Math.min(20, (x2 - x1) * 0.16));
 
-      ctx.strokeStyle = hexToRgba(arcHex, 0.76);
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(x1, y + curveDir * (spacing * 0.35));
-      ctx.quadraticCurveTo((x1 + x2) / 2, y + curveDir * (spacing * 0.35 + arch), x2, y + curveDir * (spacing * 0.35));
-      ctx.stroke();
+        ctx.strokeStyle = hexToRgba(arcHex, 0.76);
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x1, y + curveDir * (spacing * 0.35));
+        ctx.quadraticCurveTo((x1 + x2) / 2, y + curveDir * (spacing * 0.35 + arch), x2, y + curveDir * (spacing * 0.35));
+        ctx.stroke();
+      }
     }
 
     // 5. Chords, Stems, Flags, Noteheads, Accidentals, Ledger Lines & Finger Digits
@@ -554,14 +614,17 @@ export class ScoreRenderer {
     const chordLayout = new Map();
     const lastDigitX = { rh: -Infinity, lh: -Infinity };
 
-    for (const ch of score.chords) {
-      if (ch.endBeat < minVisibleBeat || ch.startBeat > maxVisibleBeat) continue;
+    for (const m of visibleMeasures) {
+      for (const ch of m.chords) {
+        const chStartSec = ch.startSec ?? beatToBaseSec(ch.startBeat);
+        const chEndSec = ch.endSec ?? beatToBaseSec(ch.endBeat);
+        if (chEndSec < minVisibleSongSec || chStartSec > maxVisibleSongSec) continue;
 
-      const cx = beatToX(ch.startBeat);
-      const scaleGrace = ch.grace ? 0.66 : 1;
-      const rx = rxBase * scaleGrace;
-      const ry = ryBase * scaleGrace;
-      const stemLen = stemLenBase * (ch.grace ? 0.72 : 1);
+        const cx = secToX(chStartSec);
+        const scaleGrace = ch.grace ? 0.66 : 1;
+        const rx = rxBase * scaleGrace;
+        const ry = ryBase * scaleGrace;
+        const stemLen = stemLenBase * (ch.grace ? 0.72 : 1);
 
       const ys = ch.notes.map(n => this.staffStepToY(n.staff, n.staffStep));
       const minY = Math.min(...ys); // highest pitch on screen
@@ -794,121 +857,126 @@ export class ScoreRenderer {
           }
         }
       }
+      }
     }
 
     // 6. Beamed Groups (unified slanted beam + exact trimmed stems)
-    for (const beam of score.beams) {
-      const items = beam.chords.map(c => chordLayout.get(c.id)).filter(Boolean);
-      if (items.length < 2) continue;
+    for (const m of visibleMeasures) {
+      for (const beam of m.beams) {
+        const items = beam.chords.map(c => chordLayout.get(c.id)).filter(Boolean);
+        if (items.length < 2) continue;
 
-      const first = items[0];
-      const last = items[items.length - 1];
-      const dx = Math.max(1, last.stemX - first.stemX);
+        const first = items[0];
+        const last = items[items.length - 1];
+        const dx = Math.max(1, last.stemX - first.stemX);
 
-      // Limit slope so beams stay graceful and engraved
-      const rawSlope = (last.stemTipY - first.stemTipY) / dx;
-      const slope = Math.max(-0.24, Math.min(0.24, rawSlope));
+        // Limit slope so beams stay graceful and engraved
+        const rawSlope = (last.stemTipY - first.stemTipY) / dx;
+        const slope = Math.max(-0.24, Math.min(0.24, rawSlope));
 
-      // Shift beam outward so every chord keeps at least minimum stem length
-      let yStart = first.stemTipY;
-      for (const it of items) {
-        const beamYAtX = yStart + slope * (it.stemX - first.stemX);
-        if (beam.stemDir === 'up') {
-          const maxAllowed = it.minY - spacing * 1.9;
-          if (beamYAtX > maxAllowed) yStart -= (beamYAtX - maxAllowed);
-        } else {
-          const minAllowed = it.maxY + spacing * 1.9;
-          if (beamYAtX < minAllowed) yStart += (minAllowed - beamYAtX);
-        }
-      }
-
-      const beamThick = Math.max(3.6, spacing * 0.22);
-      const beamGap = beamThick + 2.5;
-      const beamCol = first.color;
-
-      // Draw each chord's stem up/down to the beam line
-      for (const it of items) {
-        const by = yStart + slope * (it.stemX - first.stemX);
-        ctx.strokeStyle = it.color;
-        ctx.lineWidth = 1.75;
-        ctx.beginPath();
-        ctx.moveTo(it.stemX, it.stemBaseY);
-        ctx.lineTo(it.stemX, by);
-        ctx.stroke();
-        it.beamedTipY = by;
-      }
-
-      // Draw primary beam (8th)
-      const yEnd = yStart + slope * (last.stemX - first.stemX);
-      ctx.fillStyle = beamCol;
-      const dir = beam.stemDir === 'up' ? 1 : -1;
-      ctx.beginPath();
-      ctx.moveTo(first.stemX - 0.8, yStart);
-      ctx.lineTo(last.stemX + 0.8, yEnd);
-      ctx.lineTo(last.stemX + 0.8, yEnd + dir * beamThick);
-      ctx.lineTo(first.stemX - 0.8, yStart + dir * beamThick);
-      ctx.closePath();
-      ctx.fill();
-
-      // Secondary beams (16th / 32nd)
-      for (let level = 2; level <= 3; level++) {
-        for (let i = 0; i < items.length; i++) {
-          if (items[i].chord.durationClass.beams < level) continue;
-          const x1 = items[i].stemX;
-          let x2 = x1;
-          if (i + 1 < items.length && items[i + 1].chord.durationClass.beams >= level) {
-            x2 = items[i + 1].stemX;
-          } else if (i === 0 || items[i - 1].chord.durationClass.beams < level) {
-            // Short partial beamlet
-            const stub = Math.min(12, dx * 0.35);
-            x2 = i === items.length - 1 ? x1 - stub : x1 + stub;
+        // Shift beam outward so every chord keeps at least minimum stem length
+        let yStart = first.stemTipY;
+        for (const it of items) {
+          const beamYAtX = yStart + slope * (it.stemX - first.stemX);
+          if (beam.stemDir === 'up') {
+            const maxAllowed = it.minY - spacing * 1.9;
+            if (beamYAtX > maxAllowed) yStart -= (beamYAtX - maxAllowed);
           } else {
-            continue;
+            const minAllowed = it.maxY + spacing * 1.9;
+            if (beamYAtX < minAllowed) yStart += (minAllowed - beamYAtX);
           }
-          const off = dir * (level - 1) * beamGap;
-          const sy1 = yStart + slope * (x1 - first.stemX) + off;
-          const sy2 = yStart + slope * (x2 - first.stemX) + off;
+        }
+
+        const beamThick = Math.max(3.6, spacing * 0.22);
+        const beamGap = beamThick + 2.5;
+        const beamCol = first.color;
+
+        // Draw each chord's stem up/down to the beam line
+        for (const it of items) {
+          const by = yStart + slope * (it.stemX - first.stemX);
+          ctx.strokeStyle = it.color;
+          ctx.lineWidth = 1.75;
           ctx.beginPath();
-          ctx.moveTo(x1, sy1);
-          ctx.lineTo(x2, sy2);
-          ctx.lineTo(x2, sy2 + dir * beamThick * 0.85);
-          ctx.lineTo(x1, sy1 + dir * beamThick * 0.85);
-          ctx.closePath();
-          ctx.fill();
+          ctx.moveTo(it.stemX, it.stemBaseY);
+          ctx.lineTo(it.stemX, by);
+          ctx.stroke();
+          it.beamedTipY = by;
+        }
+
+        // Draw primary beam (8th)
+        const yEnd = yStart + slope * (last.stemX - first.stemX);
+        ctx.fillStyle = beamCol;
+        const dir = beam.stemDir === 'up' ? 1 : -1;
+        ctx.beginPath();
+        ctx.moveTo(first.stemX - 0.8, yStart);
+        ctx.lineTo(last.stemX + 0.8, yEnd);
+        ctx.lineTo(last.stemX + 0.8, yEnd + dir * beamThick);
+        ctx.lineTo(first.stemX - 0.8, yStart + dir * beamThick);
+        ctx.closePath();
+        ctx.fill();
+
+        // Secondary beams (16th / 32nd)
+        for (let level = 2; level <= 3; level++) {
+          for (let i = 0; i < items.length; i++) {
+            if (items[i].chord.durationClass.beams < level) continue;
+            const x1 = items[i].stemX;
+            let x2 = x1;
+            if (i + 1 < items.length && items[i + 1].chord.durationClass.beams >= level) {
+              x2 = items[i + 1].stemX;
+            } else if (i === 0 || items[i - 1].chord.durationClass.beams < level) {
+              // Short partial beamlet
+              const stub = Math.min(12, dx * 0.35);
+              x2 = i === items.length - 1 ? x1 - stub : x1 + stub;
+            } else {
+              continue;
+            }
+            const off = dir * (level - 1) * beamGap;
+            const sy1 = yStart + slope * (x1 - first.stemX) + off;
+            const sy2 = yStart + slope * (x2 - first.stemX) + off;
+            ctx.beginPath();
+            ctx.moveTo(x1, sy1);
+            ctx.lineTo(x2, sy2);
+            ctx.lineTo(x2, sy2 + dir * beamThick * 0.85);
+            ctx.lineTo(x1, sy1 + dir * beamThick * 0.85);
+            ctx.closePath();
+            ctx.fill();
+          }
         }
       }
     }
 
     // 7. Tuplet Brackets & Numerals (e.g. "3")
-    for (const tup of score.tuplets) {
-      const items = tup.chords.map(c => chordLayout.get(c.id)).filter(Boolean);
-      if (items.length < 2) continue;
+    for (const m of visibleMeasures) {
+      for (const tup of m.tuplets) {
+        const items = tup.chords.map(c => chordLayout.get(c.id)).filter(Boolean);
+        if (items.length < 2) continue;
 
-      const first = items[0];
-      const last = items[items.length - 1];
-      const above = tup.stemDir === 'up';
-      const yAnchor = above
-        ? Math.min(...items.map(it => it.beamedTipY ?? it.stemTipY)) - 12
-        : Math.max(...items.map(it => it.beamedTipY ?? it.stemTipY)) + 14;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const above = tup.stemDir === 'up';
+        const yAnchor = above
+          ? Math.min(...items.map(it => it.beamedTipY ?? it.stemTipY)) - 12
+          : Math.max(...items.map(it => it.beamedTipY ?? it.stemTipY)) + 14;
 
-      const midX = (first.cx + last.cx) / 2;
-      ctx.strokeStyle = THEME.inkMuted;
-      ctx.lineWidth = 1.2;
+        const midX = (first.cx + last.cx) / 2;
+        ctx.strokeStyle = THEME.inkMuted;
+        ctx.lineWidth = 1.2;
 
-      // Left & right bracket wings leaving space for the numeral
-      ctx.beginPath();
-      ctx.moveTo(first.cx - 4, yAnchor + (above ? 5 : -5));
-      ctx.lineTo(first.cx - 4, yAnchor);
-      ctx.lineTo(midX - 9, yAnchor);
-      ctx.moveTo(midX + 9, yAnchor);
-      ctx.lineTo(last.cx + 4, yAnchor);
-      ctx.lineTo(last.cx + 4, yAnchor + (above ? 5 : -5));
-      ctx.stroke();
+        // Left & right bracket wings leaving space for the numeral
+        ctx.beginPath();
+        ctx.moveTo(first.cx - 4, yAnchor + (above ? 5 : -5));
+        ctx.lineTo(first.cx - 4, yAnchor);
+        ctx.lineTo(midX - 9, yAnchor);
+        ctx.moveTo(midX + 9, yAnchor);
+        ctx.lineTo(last.cx + 4, yAnchor);
+        ctx.lineTo(last.cx + 4, yAnchor + (above ? 5 : -5));
+        ctx.stroke();
 
-      ctx.fillStyle = THEME.ink;
-      ctx.font = `italic 700 ${Math.max(11, Math.round(spacing * 0.62))}px Georgia, serif`;
-      ctx.textAlign = 'center';
-      ctx.fillText(String(tup.numeral), midX, yAnchor + 4);
+        ctx.fillStyle = THEME.ink;
+        ctx.font = `italic 700 ${Math.max(11, Math.round(spacing * 0.62))}px Georgia, serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(String(tup.numeral), midX, yAnchor + 4);
+      }
     }
 
     // 8. Crisp Double Concentric 波紋 (Ripples) following each Perfect notehead
@@ -926,7 +994,8 @@ export class ScoreRenderer {
       const alpha = (1 - p) * 0.84;
 
       const rx = rxBase * (rp.grace ? 0.66 : 1);
-      const x = beatToX(rp.startBeat) + rp.headOffsetX * (rx * 1.85);
+      const rpSec = rp.startSec ?? beatToBaseSec(rp.startBeat);
+      const x = secToX(rpSec) + rp.headOffsetX * (rx * 1.85);
       const y = this.staffStepToY(rp.staff, rp.staffStep);
 
       ctx.strokeStyle = hexToRgba(rp.color, alpha);
@@ -990,6 +1059,8 @@ export class ScoreRenderer {
     if (this._activePlayOriginBeat > 0 && note.startBeat < this._activePlayOriginBeat - 1e-4) {
       return makeStyle(0.22);
     }
+    const curSec = this._activeCurrentSongSec;
+    const hasTime = typeof curSec === 'number' && typeof note.endSec === 'number';
     const st = this.noteStates.get(note.id);
     if (st) {
       if (st.state === 'miss') {
@@ -1001,10 +1072,12 @@ export class ScoreRenderer {
           isMiss: true,
         };
       }
-      if (currentBeat > note.holdEndBeat + 0.15) return makeStyle(0.34);
+      if (hasTime ? (curSec > note.holdEndSec + 0.12) : (currentBeat > note.holdEndBeat + 0.15)) {
+        return makeStyle(0.34);
+      }
       return makeStyle(1);
     }
-    if (currentBeat > note.endBeat + 0.25) {
+    if (hasTime ? (curSec > note.endSec + 0.18) : (currentBeat > note.endBeat + 0.25)) {
       return makeStyle(0.34);
     }
     return makeStyle(1);
