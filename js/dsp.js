@@ -8,7 +8,7 @@
  * - Short-window spectral flux onset guard (blocks steady hum AND early sustained notes)
  */
 
-import { midiToFreq } from './theory.js?v=13';
+import { midiToFreq } from './theory.js?v=15';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 

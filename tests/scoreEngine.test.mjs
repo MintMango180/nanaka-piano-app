@@ -305,4 +305,38 @@ test('Tchaikovsky June: Barcarolle Op. 37a No. 6 4-score suite compiles cleanly 
   }
 });
 
+test('Cached timestamps and unclamped beat/sec tempo-map stay exact across Grave (44 BPM) -> Allegro (240 BPM)', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(repoRoot, 'songs/beethoven-pathetique-mvt1.json'), 'utf8'));
+  const score = compileScore(raw);
+
+  // Bar 1-10 are 44 BPM (40 beats = 54.5454...s); Bar 11 is 240 BPM (1 beat = 0.25s)
+  const bar11StartSec = (40 * 60) / 44;
+  assert.ok(Math.abs(score.measures[10].startSec - bar11StartSec) < 1e-6);
+  assert.ok(Math.abs(score.measures[10].endSec - (bar11StartSec + 1.0)) < 1e-6);
+  assert.ok(score.maxHoldSec > 0);
+
+  // Every note & chord has finite cached timestamps matching beatToSecUnclamped
+  for (const ch of score.chords) {
+    assert.ok(Math.abs(ch.startSec - score.beatToSecUnclamped(ch.startBeat, 1)) < 1e-6);
+  }
+  for (const n of score.notes) {
+    assert.ok(Math.abs(n.holdEndSec - score.beatToSecUnclamped(n.holdEndBeat, 1)) < 1e-6);
+  }
+
+  // Count-in (negative beats) & trailing past-end extrapolate smoothly without clamping
+  const neg5Sec = score.beatToSecUnclamped(-5, 1);
+  assert.ok(Math.abs(neg5Sec - (-5 * 60 / 44)) < 1e-6);
+  assert.ok(Math.abs(score.secToBeatUnclamped(neg5Sec, 1) - (-5)) < 1e-6);
+
+  const pastEndSec = score.beatToSecUnclamped(score.totalBeats + 2, 1);
+  assert.ok(pastEndSec > score.totalSec);
+  assert.ok(Math.abs(score.secToBeatUnclamped(pastEndSec, 1) - (score.totalBeats + 2)) < 1e-6);
+
+  // Binary search across Grave -> Allegro boundary matches linear expectations
+  assert.equal(score.getMeasureAtBeat(39.99).number, 10);
+  assert.equal(score.getMeasureAtBeat(40.0).number, 11);
+  assert.equal(score.getMeasureAtSec(bar11StartSec - 0.001).number, 10);
+  assert.equal(score.getMeasureAtSec(bar11StartSec + 0.001).number, 11);
+});
+
 console.log(`\nAll ${passed} score engine tests passed!`);
