@@ -1,0 +1,210 @@
+{
+  "format": "nanaka-score",
+  "version": 1,
+  "meta": {
+    "title": "Cuckoo Lv.5 — Flowing Waltz & Harmony",
+    "artist": "Traditional (Arr. Nanaka Studio)",
+    "group": "Cuckoo Waltz Progressive",
+    "difficulty": "beginner",
+    "key": "D",
+    "timeSig": "3/4",
+    "bpm": 92,
+    "tip": "Keep the six-eighth-note left-hand waltz wave soft and singing beneath the harmonized right-hand thirds, and roll the final chord gently upward."
+  },
+  "measures": [
+    {
+      "number": 1,
+      "section": "A",
+      "rh": [
+        { "beat": 0, "pitch": "F#4", "dur": 2, "finger": 3, "articulation": "tenuto", "dynamic": "mf" },
+        { "beat": 0, "pitch": "A4", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "F#4", "dur": 1, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 0.5, "finger": 5 },
+        { "beat": 0.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 1, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 2, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 2.5, "pitch": "F#3", "dur": 0.5, "finger": 3 }
+      ]
+    },
+    {
+      "number": 2,
+      "rh": [
+        { "beat": 0, "pitch": "F#4", "dur": 2, "finger": 3, "articulation": "tenuto" },
+        { "beat": 0, "pitch": "A4", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "D4", "dur": 1, "finger": 1 },
+        { "beat": 2, "pitch": "F#4", "dur": 1, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 0.5, "finger": 5 },
+        { "beat": 0.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 1, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 2, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 2.5, "pitch": "F#3", "dur": 0.5, "finger": 3 }
+      ]
+    },
+    {
+      "number": 3,
+      "rh": [
+        { "beat": 0, "pitch": "E4", "dur": 1, "finger": 2 },
+        { "beat": 1, "pitch": "D4", "dur": 1, "finger": 1 },
+        { "beat": 2, "pitch": "E4", "dur": 1, "finger": 2 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C#3", "dur": 0.5, "finger": 5 },
+        { "beat": 0.5, "pitch": "E3", "dur": 0.5, "finger": 4 },
+        { "beat": 1, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "E3", "dur": 0.5, "finger": 4 },
+        { "beat": 2, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 2.5, "pitch": "E3", "dur": 0.5, "finger": 4 }
+      ]
+    },
+    {
+      "number": 4,
+      "rh": [
+        { "beat": 0, "pitch": "D4", "dur": 3, "finger": 1, "articulation": "tenuto" },
+        { "beat": 0, "pitch": "F#4", "dur": 3, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 0.5, "finger": 5 },
+        { "beat": 0.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 1, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 2, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 2.5, "pitch": "F#3", "dur": 0.5, "finger": 3 }
+      ]
+    },
+    {
+      "number": 5,
+      "section": "B",
+      "rh": [
+        { "beat": 0, "pitch": "E4", "dur": 1, "finger": 2, "dynamic": "mp" },
+        { "beat": 1, "pitch": "E4", "dur": 1, "finger": 2 },
+        { "beat": 2, "pitch": "F#4", "dur": 1, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C#3", "dur": 0.5, "finger": 5 },
+        { "beat": 0.5, "pitch": "E3", "dur": 0.5, "finger": 4 },
+        { "beat": 1, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "E3", "dur": 0.5, "finger": 4 },
+        { "beat": 2, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 2.5, "pitch": "E3", "dur": 0.5, "finger": 4 }
+      ]
+    },
+    {
+      "number": 6,
+      "rh": [
+        { "beat": 0, "pitch": "E4", "dur": 2, "finger": 2, "articulation": "tenuto" },
+        { "beat": 0, "pitch": "G4", "dur": 2, "finger": 4 },
+        { "beat": 2, "pitch": "E4", "dur": 1, "finger": 2 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C#3", "dur": 0.5, "finger": 5 },
+        { "beat": 0.5, "pitch": "G3", "dur": 0.5, "finger": 2 },
+        { "beat": 1, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "G3", "dur": 0.5, "finger": 2 },
+        { "beat": 2, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 2.5, "pitch": "G3", "dur": 0.5, "finger": 2 }
+      ]
+    },
+    {
+      "number": 7,
+      "rh": [
+        { "beat": 0, "pitch": "D4", "dur": 1, "finger": 1, "dynamic": "mf" },
+        { "beat": 0, "pitch": "F#4", "dur": 1, "finger": 3 },
+        { "beat": 1, "pitch": "F#4", "dur": 1, "finger": 3 },
+        { "beat": 2, "pitch": "G4", "dur": 1, "finger": 4 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 0.5, "finger": 5 },
+        { "beat": 0.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 1, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 2, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 2.5, "pitch": "F#3", "dur": 0.5, "finger": 3 }
+      ]
+    },
+    {
+      "number": 8,
+      "rh": [
+        { "beat": 0, "pitch": "F#4", "dur": 2, "finger": 3, "articulation": "tenuto" },
+        { "beat": 0, "pitch": "A4", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "F#4", "dur": 1, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 0.5, "finger": 5 },
+        { "beat": 0.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 1, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 2, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 2.5, "pitch": "F#3", "dur": 0.5, "finger": 3 }
+      ]
+    },
+    {
+      "number": 9,
+      "section": "A'",
+      "rh": [
+        { "beat": 0, "pitch": "F#4", "dur": 2, "finger": 3, "articulation": "tenuto", "dynamic": "mf" },
+        { "beat": 0, "pitch": "A4", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "F#4", "dur": 1, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 0.5, "finger": 5 },
+        { "beat": 0.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 1, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 2, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 2.5, "pitch": "F#3", "dur": 0.5, "finger": 3 }
+      ]
+    },
+    {
+      "number": 10,
+      "rh": [
+        { "beat": 0, "pitch": "F#4", "dur": 2, "finger": 3, "articulation": "tenuto" },
+        { "beat": 0, "pitch": "A4", "dur": 2, "finger": 5 },
+        { "beat": 2, "pitch": "D4", "dur": 1, "finger": 1 },
+        { "beat": 2, "pitch": "F#4", "dur": 1, "finger": 3 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 0.5, "finger": 5 },
+        { "beat": 0.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 1, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "F#3", "dur": 0.5, "finger": 3 },
+        { "beat": 2, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 2.5, "pitch": "F#3", "dur": 0.5, "finger": 3 }
+      ]
+    },
+    {
+      "number": 11,
+      "rh": [
+        { "beat": 0, "pitch": "E4", "dur": 1, "finger": 2 },
+        { "beat": 1, "pitch": "D4", "dur": 1, "finger": 1 },
+        { "beat": 2, "pitch": "E4", "dur": 1, "finger": 2 }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "C#3", "dur": 0.5, "finger": 5 },
+        { "beat": 0.5, "pitch": "E3", "dur": 0.5, "finger": 4 },
+        { "beat": 1, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 1.5, "pitch": "E3", "dur": 0.5, "finger": 4 },
+        { "beat": 2, "pitch": "A3", "dur": 0.5, "finger": 1 },
+        { "beat": 2.5, "pitch": "E3", "dur": 0.5, "finger": 4 }
+      ]
+    },
+    {
+      "number": 12,
+      "rh": [
+        { "beat": 0, "pitch": "D4", "dur": 3, "finger": 1, "arp": true, "dynamic": "mp" },
+        { "beat": 0, "pitch": "F#4", "dur": 3, "finger": 3, "arp": true },
+        { "beat": 0, "pitch": "A4", "dur": 3, "finger": 5, "arp": true }
+      ],
+      "lh": [
+        { "beat": 0, "pitch": "D3", "dur": 3, "finger": 5, "arp": true },
+        { "beat": 0, "pitch": "F#3", "dur": 3, "finger": 3, "arp": true },
+        { "beat": 0, "pitch": "A3", "dur": 3, "finger": 1, "arp": true }
+      ]
+    }
+  ]
+}

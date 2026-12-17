@@ -97,6 +97,86 @@
       "file": "twinkle-lv5-alberti-harmony.json"
     },
     {
+      "id": "cuckoo-prep1-waltz-sway",
+      "title": "Prep for Lv.1 — Waltz Sway",
+      "artist": "Nanaka Studio",
+      "group": "Cuckoo Waltz Prep",
+      "difficulty": "beginner",
+      "file": "cuckoo-prep1-waltz-sway.json"
+    },
+    {
+      "id": "cuckoo-prep2-oom-pah-pah",
+      "title": "Prep for Lv.2 — Oom-Pah-Pah",
+      "artist": "Nanaka Studio",
+      "group": "Cuckoo Waltz Prep",
+      "difficulty": "beginner",
+      "file": "cuckoo-prep2-oom-pah-pah.json"
+    },
+    {
+      "id": "cuckoo-prep3-arpeggios-ties",
+      "title": "Prep for Lv.3 — Arpeggios & Ties",
+      "artist": "Nanaka Studio",
+      "group": "Cuckoo Waltz Prep",
+      "difficulty": "beginner",
+      "file": "cuckoo-prep3-arpeggios-ties.json"
+    },
+    {
+      "id": "cuckoo-prep4-lilt-triads",
+      "title": "Prep for Lv.4 — Lilt & Triads",
+      "artist": "Nanaka Studio",
+      "group": "Cuckoo Waltz Prep",
+      "difficulty": "beginner",
+      "file": "cuckoo-prep4-lilt-triads.json"
+    },
+    {
+      "id": "cuckoo-prep5-flowing-waltz",
+      "title": "Prep for Lv.5 — Flowing Waltz & Harmony",
+      "artist": "Nanaka Studio",
+      "group": "Cuckoo Waltz Prep",
+      "difficulty": "beginner",
+      "file": "cuckoo-prep5-flowing-waltz.json"
+    },
+    {
+      "id": "cuckoo-lv1-waltz-sway",
+      "title": "Cuckoo Lv.1 — Waltz Sway",
+      "artist": "Traditional (Arr. Nanaka Studio)",
+      "group": "Cuckoo Waltz Progressive",
+      "difficulty": "beginner",
+      "file": "cuckoo-lv1-waltz-sway.json"
+    },
+    {
+      "id": "cuckoo-lv2-oom-pah-pah",
+      "title": "Cuckoo Lv.2 — Oom-Pah-Pah",
+      "artist": "Traditional (Arr. Nanaka Studio)",
+      "group": "Cuckoo Waltz Progressive",
+      "difficulty": "beginner",
+      "file": "cuckoo-lv2-oom-pah-pah.json"
+    },
+    {
+      "id": "cuckoo-lv3-arpeggios-ties",
+      "title": "Cuckoo Lv.3 — Rising Arpeggios & Ties",
+      "artist": "Traditional (Arr. Nanaka Studio)",
+      "group": "Cuckoo Waltz Progressive",
+      "difficulty": "beginner",
+      "file": "cuckoo-lv3-arpeggios-ties.json"
+    },
+    {
+      "id": "cuckoo-lv4-lilt-triads",
+      "title": "Cuckoo Lv.4 — Waltz Lilt & Triads",
+      "artist": "Traditional (Arr. Nanaka Studio)",
+      "group": "Cuckoo Waltz Progressive",
+      "difficulty": "beginner",
+      "file": "cuckoo-lv4-lilt-triads.json"
+    },
+    {
+      "id": "cuckoo-lv5-flowing-waltz",
+      "title": "Cuckoo Lv.5 — Flowing Waltz & Harmony",
+      "artist": "Traditional (Arr. Nanaka Studio)",
+      "group": "Cuckoo Waltz Progressive",
+      "difficulty": "beginner",
+      "file": "cuckoo-lv5-flowing-waltz.json"
+    },
+    {
       "id": "minuet-in-g",
       "title": "Minuet in G (Excerpt)",
       "artist": "Christian Petzold",

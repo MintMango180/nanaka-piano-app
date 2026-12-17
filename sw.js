@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nanaka-piano-v15';
+const CACHE_NAME = 'nanaka-piano-v16';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -26,6 +26,16 @@ const CORE_ASSETS = [
   './songs/twinkle-lv3-broken-chords.json',
   './songs/twinkle-lv4-triads-eighths.json',
   './songs/twinkle-lv5-alberti-harmony.json',
+  './songs/cuckoo-prep1-waltz-sway.json',
+  './songs/cuckoo-prep2-oom-pah-pah.json',
+  './songs/cuckoo-prep3-arpeggios-ties.json',
+  './songs/cuckoo-prep4-lilt-triads.json',
+  './songs/cuckoo-prep5-flowing-waltz.json',
+  './songs/cuckoo-lv1-waltz-sway.json',
+  './songs/cuckoo-lv2-oom-pah-pah.json',
+  './songs/cuckoo-lv3-arpeggios-ties.json',
+  './songs/cuckoo-lv4-lilt-triads.json',
+  './songs/cuckoo-lv5-flowing-waltz.json',
   './songs/minuet-in-g.json',
   './songs/moonlight-waltz.json',
   './songs/autumn-sketches.json',
